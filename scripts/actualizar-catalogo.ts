@@ -109,7 +109,42 @@ async function main() {
   };
 }
 
+/**
+ * Qué productos activos no tienen foto, o tienen menos de tres.
+ *
+ * Corre en cada actualización, haya o no listas nuevas: un producto que llega
+ * por primera vez desde un proveedor se crea sin foto, y eso no puede quedar
+ * sin que nadie se entere.
+ */
+async function controlDeFotos() {
+  const { createAdminClient } = await import("../lib/supabase/server");
+  const { data, error } = await createAdminClient()
+    .from("products")
+    .select("name, images:product_images(id)")
+    .eq("status", "active");
+  if (error) throw new Error(error.message);
+  const filas = (data ?? []) as { name: string; images: unknown[] }[];
+  return {
+    sinFoto: filas.filter((p) => p.images.length === 0).map((p) => p.name),
+    pocas: filas
+      .filter((p) => p.images.length > 0 && p.images.length < 3)
+      .map((p) => p.name),
+  };
+}
+
 main()
+  .then(async (r) => {
+    const fotos = await controlDeFotos().catch(() => null);
+    if (fotos) {
+      r.lineas.push(
+        "",
+        `SIN FOTO (${fotos.sinFoto.length}): ${fotos.sinFoto.join(" · ") || "ninguno"}`,
+        `CON MENOS DE 3 FOTOS (${fotos.pocas.length}): ${fotos.pocas.join(" · ") || "ninguno"}`
+      );
+      if (fotos.sinFoto.length) r.resumen += ` · ${fotos.sinFoto.length} sin foto`;
+    }
+    return r;
+  })
   .then(({ lineas, titulo, resumen }) => {
     const dir = path.join(RAIZ, "informes-actualizacion");
     mkdirSync(dir, { recursive: true });
