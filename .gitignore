@@ -80,3 +80,6 @@ mensajes-whatsapp.json
 
 # Nombres de contactos que informa WhatsApp.
 contactos-whatsapp.json
+
+# Informes de la actualización diaria (locales)
+informes-actualizacion/
