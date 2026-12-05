@@ -12,7 +12,11 @@
  * apagan entre pedido y pedido: cada visita reabriría la sesión desde cero, lo
  * que además es la forma más rápida de que WhatsApp bloquee la línea.
  *
- * SOLO LECTURA. No manda mensajes, no marca como leído y no se pone en línea.
+ * SOLO LECTURA, con una única excepción: cuando un cliente consulta desde la
+ * web (su mensaje trae "código XXXXXX"), le manda un aviso a la PROPIA línea,
+ * al chat "Mensaje a mí mismo". Nunca le escribe a nadie más: el destino sale
+ * del número vinculado y se verifica antes de cada envío. No marca como leído
+ * y no se pone en línea.
  *
  * Variables:
  *   TOKEN_WHATSAPP   obligatoria. Protege los endpoints de mensajes y QR.
@@ -21,7 +25,9 @@
  *                    Es solo verificación: vincular siempre es por QR.
  *   PORT             por defecto 8080.
  *   DIAS             ventana de mensajes que se conserva. Por defecto 3.
- *   SITIO_URL y CRON_SECRET  para refrescar el dólar cada hora.
+ *   SITIO_URL y CRON_SECRET  para refrescar el dólar cada hora y armar el
+ *                    aviso de las consultas de clientes.
+ *   AVISAR_CONSULTAS "0" apaga el aviso a la propia línea.
  */
 import { createServer } from "node:http";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -437,6 +443,62 @@ async function traerPerfil(id) {
   return perfil;
 }
 
+/*
+ * Aviso de consultas de clientes a la propia línea.
+ *
+ * El mensaje de "Consultar disponibilidad" del sitio termina con
+ * "(código A3F9C1)". Cuando llega uno nuevo de un cliente, el sitio arma el
+ * resumen —proveedor, costo, precio, ganancia— y el lector se lo manda a sí
+ * mismo. Solo mensajes de chats privados, que no sean propios y que sean
+ * recientes: así no se repiten avisos viejos al reconectar.
+ */
+const avisados = new Set();
+const AVISAR = process.env.AVISAR_CONSULTAS !== "0";
+
+async function avisarConsulta(m) {
+  if (!AVISAR || !socketActual || !estado.numero) return;
+  const jid = m.key?.remoteJid ?? "";
+  if (
+    m.key?.fromMe ||
+    jid.endsWith("@g.us") ||
+    jid.endsWith("@newsletter") ||
+    jid === "status@broadcast"
+  )
+    return;
+  const marca = Number(m.messageTimestamp ?? 0) * 1000;
+  if (!marca || Date.now() - marca > 15 * 60_000) return;
+  const texto = textoDe(m) ?? "";
+  const codigo = texto.match(/c[oó]digo\s+([0-9a-f]{6})\b/i)?.[1]?.toUpperCase();
+  if (!codigo || avisados.has(m.key.id)) return;
+  avisados.add(m.key.id);
+  if (!process.env.SITIO_URL || !process.env.CRON_SECRET) return;
+
+  const url = new URL(`/api/consulta/${codigo}`, process.env.SITIO_URL);
+  if (m.pushName) url.searchParams.set("cliente", m.pushName);
+  url.searchParams.set("pedido", texto.slice(0, 500));
+  const r = await fetch(url, {
+    headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!r.ok) {
+    console.log(`Consulta ${codigo}: el sitio respondió ${r.status}`);
+    return;
+  }
+  const { texto: aviso } = await r.json();
+  await enviarAMiMismo(aviso);
+  console.log(`Consulta ${codigo}: aviso enviado a la propia línea`);
+}
+
+/** El único envío que hace el lector: a su propio número, y a ningún otro. */
+async function enviarAMiMismo(texto) {
+  const numero = String(estado.numero ?? "").replace(/\D/g, "");
+  // La línea vinculada tiene que ser la del negocio: si no, no se manda nada.
+  if (!numero || (ESPERADO && comparable(numero) !== ESPERADO)) return;
+  await socketActual.sendMessage(`${numero}@s.whatsapp.net`, {
+    text: String(texto).slice(0, 4000),
+  });
+}
+
 function guardar(m) {
   const jid = m.key?.remoteJid;
   if (!jid || jid === "status@broadcast") return;
@@ -630,6 +692,9 @@ async function conectar() {
       if (m.key?.remoteJid?.endsWith("@g.us")) recibidos.deGrupo += 1;
       recibidos.ultimo = new Date().toISOString();
       guardar(m);
+      avisarConsulta(m).catch((e) =>
+        console.error("No se pudo avisar la consulta:", e?.message ?? e)
+      );
     }
   });
 
