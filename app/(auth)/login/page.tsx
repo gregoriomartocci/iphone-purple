@@ -132,7 +132,14 @@ function LoginContent() {
             </p>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="mt-7 space-y-4">
+          {/* method="post": si se envía antes de que cargue el JavaScript, el
+              navegador manda el formulario solo. Por GET pondría el mail y la
+              contraseña en la dirección, y de ahí al historial y los logs. */}
+          <form
+            method="post"
+            onSubmit={handleSubmit(onSubmit)}
+            className="mt-7 space-y-4"
+          >
             <div>
               <label htmlFor="email" className="mb-1.5 block text-sm text-white/70">
                 Email

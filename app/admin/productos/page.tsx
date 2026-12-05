@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ListChecks } from "lucide-react";
 import { ProductsTable } from "@/components/admin/ProductsTable";
 import { getSettings, isSupabaseConfigured } from "@/lib/data";
 import { getOfertasPorVariante, getProductsConCosto } from "@/lib/data/admin";
@@ -23,13 +23,22 @@ export default async function AdminProductsPage() {
             importador.
           </p>
         </div>
-        <Link
-          href="/admin/importar"
-          className="bg-primary hover:bg-primary/85 text-primary-foreground inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-5 text-sm font-medium transition-colors"
-        >
-          Importar lista
-          <ArrowRight className="size-3.5" />
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/admin/productos/lista"
+            className="border-line hover:border-foreground/40 inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-5 text-sm font-medium transition-colors"
+          >
+            <ListChecks className="size-4" />
+            Lista para clientes
+          </Link>
+          <Link
+            href="/admin/importar"
+            className="bg-primary hover:bg-primary/85 text-primary-foreground inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-5 text-sm font-medium transition-colors"
+          >
+            Importar lista
+            <ArrowRight className="size-3.5" />
+          </Link>
+        </div>
       </header>
 
       <ProductsTable
