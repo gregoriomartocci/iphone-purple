@@ -16,13 +16,17 @@
  * Lo corre todos los días launchd (ver docs/actualizacion-diaria.md).
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const RAIZ = path.resolve(import.meta.dirname, "..");
 
 // Las variables del proyecto, como las lee Next en desarrollo.
-for (const linea of readFileSync(path.join(RAIZ, ".env.local"), "utf8").split("\n")) {
+// En el servidor propio las variables las pone Docker y no hay .env.local.
+const envLocal = path.join(RAIZ, ".env.local");
+for (const linea of (existsSync(envLocal) ? readFileSync(envLocal, "utf8") : "").split(
+  "\n"
+)) {
   const m = linea.match(/^([A-Z0-9_]+)=(.*)$/);
   if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^"|"$/g, "");
 }
@@ -146,7 +150,13 @@ async function completarContactos(): Promise<string[]> {
   let mapa: Map<string, { telefono?: string | null }>;
   try {
     mapa = new Map(
-      JSON.parse(readFileSync(path.join(RAIZ, "contactos-whatsapp.json"), "utf8"))
+      // En la Mac está junto al repo; en el servidor propio, en el volumen del lector.
+      JSON.parse(
+        readFileSync(
+          process.env.CONTACTOS_WHATSAPP ?? path.join(RAIZ, "contactos-whatsapp.json"),
+          "utf8"
+        )
+      )
     );
   } catch {
     return [];
