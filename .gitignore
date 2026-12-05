@@ -86,3 +86,6 @@ informes-actualizacion/
 
 # Claves del servidor propio
 deploy/.env.produccion
+
+# El ejemplo del servidor propio sí va (no tiene valores)
+!deploy/.env.produccion.ejemplo
