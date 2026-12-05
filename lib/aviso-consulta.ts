@@ -3,6 +3,8 @@ import { formatARS, formatUSD } from "@/utils/format";
 /** Todo lo que hace falta para atender la consulta de un código. */
 export interface Consulta {
   codigo: string;
+  variantId?: string;
+  proveedorId?: string | null;
   equipo: string;
   colores: string[];
   slug: string | null;

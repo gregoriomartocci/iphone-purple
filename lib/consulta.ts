@@ -70,6 +70,8 @@ export async function buscarConsulta(codigo: string): Promise<Consulta[]> {
     const precioUsd = Number(v.price_usd);
     return {
       codigo: codigoDe(v.id),
+      variantId: v.id,
+      proveedorId: v.supplier_id,
       equipo,
       colores,
       slug: p?.slug ?? null,
@@ -110,4 +112,52 @@ export async function equiposDeCodigos(codigos: string[]): Promise<string[]> {
         .filter(Boolean)
         .join(" ")
     );
+}
+
+/** Lo que se guarda de cada consulta, para la sección Consultas del panel. */
+export interface RegistroConsulta {
+  mensajeId: string | null;
+  jid: string | null;
+  pedido: string | null;
+  color: string | null;
+  cliente: ClienteConsulta;
+}
+
+/**
+ * Guarda la consulta. Si el mismo mensaje llega dos veces (el lector se
+ * reconectó, WhatsApp lo reentregó), no se duplica: `mensaje_id` es único.
+ * Si la tabla todavía no existe, no frena el aviso: se informa y sigue.
+ */
+export async function registrarConsulta(c: Consulta, r: RegistroConsulta): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase.from("consultas").upsert(
+    {
+      mensaje_id: r.mensajeId,
+      codigo: c.codigo,
+      variant_id: c.variantId ?? null,
+      equipo: c.equipo,
+      color: r.color,
+      proveedor_id: c.proveedorId ?? null,
+      proveedor: c.proveedor,
+      cliente_nombre: r.cliente.nombre ?? null,
+      cliente_agenda: r.cliente.agenda ?? null,
+      cliente_telefono: r.cliente.telefono ?? null,
+      cliente_jid: r.jid,
+      mensajes_previos: r.cliente.mensajesPrevios ?? null,
+      mensaje: r.pedido,
+      costo_usd: c.costoUsd,
+      precio_usd: c.precioUsd,
+      precio_ars: c.precioArs,
+    },
+    { onConflict: "mensaje_id", ignoreDuplicates: true }
+  );
+  if (error) console.error("[consultas] no se pudo guardar:", error.message);
+}
+
+/** El color que eligió el cliente, sacado de su mensaje. */
+export function colorDelPedido(c: Consulta, pedido?: string | null): string | null {
+  return (
+    c.colores.find((col) => pedido?.toLowerCase().includes(col.toLowerCase())) ??
+    (c.colores.length === 1 ? c.colores[0] : null)
+  );
 }
