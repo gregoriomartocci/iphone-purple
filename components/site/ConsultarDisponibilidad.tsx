@@ -32,6 +32,25 @@ export function ConsultarDisponibilidad({
   hayStock: boolean;
 }) {
   const [agendando, setAgendando] = useState(false);
+
+  /*
+   * Al tocar el botón la consulta queda registrada en el panel, aunque el
+   * mensaje de WhatsApp después no llegue. sendBeacon sale aunque la página se
+   * vaya a WhatsApp en el mismo instante, y no frena al cliente.
+   */
+  const avisar = (mensaje: string) => {
+    if (!codigo) return;
+    try {
+      navigator.sendBeacon(
+        "/api/consultas/web",
+        new Blob([JSON.stringify({ codigo, mensaje })], { type: "application/json" })
+      );
+    } catch {
+      // Sin registro no se pierde la consulta: igual llega por WhatsApp.
+    }
+  };
+  const mensajeConsulta = `¡Hola! Quería consultar disponibilidad del ${equipo} que vi en la web.${codigo ? ` (código ${codigo})` : ""}`;
+  const mensajeAviso = `¡Hola! Me interesa el ${equipo}. ¿Me avisan cuando entre?${codigo ? ` (código ${codigo})` : ""}`;
   const [fecha, setFecha] = useState("");
   const [hora, setHora] = useState("");
 
@@ -39,7 +58,8 @@ export function ConsultarDisponibilidad({
     return (
       <WhatsAppLink
         number={whatsappNumber}
-        message={`¡Hola! Me interesa el ${equipo}. ¿Me avisan cuando entre?${codigo ? ` (código ${codigo})` : ""}`}
+        message={mensajeAviso}
+        onClick={() => avisar(mensajeAviso)}
         className="w-full"
       >
         Avisame cuando entre
@@ -51,7 +71,8 @@ export function ConsultarDisponibilidad({
     <div className="flex flex-col gap-2.5">
       <WhatsAppLink
         number={whatsappNumber}
-        message={`¡Hola! Quería consultar disponibilidad del ${equipo} que vi en la web.${codigo ? ` (código ${codigo})` : ""}`}
+        message={mensajeConsulta}
+        onClick={() => avisar(mensajeConsulta)}
         className="w-full"
       >
         Consultar disponibilidad
