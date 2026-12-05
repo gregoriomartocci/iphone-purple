@@ -13,6 +13,7 @@ import { ConsultarDisponibilidad } from "./ConsultarDisponibilidad";
 import { Galeria } from "./Galeria";
 import { Precio } from "./Precio";
 import { coloresDe } from "@/lib/colores";
+import { codigoDe } from "@/lib/codigo-consulta";
 import { antiguedadCotizacion } from "@/lib/moneda";
 import { descriptorVisible, galeriaDelColor, gb, savingsVsNew } from "@/lib/catalog";
 import { fotoDe } from "@/lib/data/fotos";
@@ -389,6 +390,7 @@ export function ProductDetail({
             <ConsultarDisponibilidad
               whatsappNumber={whatsappNumber}
               equipo={variantLabel ? `${product.name} (${variantLabel})` : product.name}
+              codigo={selected ? codigoDe(selected.id) : undefined}
               hayStock={(selected?.stock ?? 0) > 0}
             />
           </div>
