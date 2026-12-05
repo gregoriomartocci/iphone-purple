@@ -5,7 +5,15 @@ import { normalizarCodigo } from "@/lib/codigo-consulta";
 export const metadata: Metadata = { title: "Buscar código" };
 
 /** Pegás el código que vino en el mensaje del cliente y te lleva a su ficha. */
-export default function BuscarCodigoPage() {
+export default async function BuscarCodigoPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ codigo?: string }>;
+}) {
+  // El buscador de Consultas manda el código por la dirección.
+  const pedido = normalizarCodigo((await searchParams).codigo ?? "");
+  if (pedido) redirect(`/admin/c/${pedido}`);
+
   async function buscar(form: FormData) {
     "use server";
     const codigo = normalizarCodigo(String(form.get("codigo") ?? ""));

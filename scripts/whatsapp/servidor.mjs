@@ -473,12 +473,21 @@ async function avisarConsulta(m) {
   avisados.add(m.key.id);
   if (!process.env.SITIO_URL || !process.env.CRON_SECRET) return;
 
-  const url = new URL(`/api/consulta/${codigo}`, process.env.SITIO_URL);
+  // El sitio guarda la consulta (sección Consultas del panel) y devuelve el aviso.
   const cliente = await datosDelCliente(m, jid, codigo);
-  url.searchParams.set("cliente", JSON.stringify(cliente));
-  url.searchParams.set("pedido", texto.slice(0, 500));
-  const r = await fetch(url, {
-    headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
+  const r = await fetch(new URL("/api/consultas", process.env.SITIO_URL), {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${process.env.CRON_SECRET}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      codigo,
+      mensajeId: m.key.id,
+      jid,
+      pedido: texto.slice(0, 1000),
+      cliente,
+    }),
     signal: AbortSignal.timeout(20_000),
   });
   if (!r.ok) {
