@@ -132,8 +132,60 @@ async function controlDeFotos() {
   };
 }
 
+/**
+ * Completa el número para pedidos de cada proveedor con lo que sabe el lector.
+ *
+ * En comunidades y difusiones WhatsApp oculta el número y muestra un id
+ * interno. El lector guarda en contactos-whatsapp.json el número real de cada
+ * id que lo tiene —porque está en la agenda del teléfono o hubo un chat
+ * privado—, y acá se carga solo. Nunca pisa un número cargado a mano.
+ */
+async function completarContactos(): Promise<string[]> {
+  const { createAdminClient } = await import("../lib/supabase/server");
+  const { getContactosProveedores } = await import("../lib/data/admin");
+  let mapa: Map<string, { telefono?: string | null }>;
+  try {
+    mapa = new Map(
+      JSON.parse(readFileSync(path.join(RAIZ, "contactos-whatsapp.json"), "utf8"))
+    );
+  } catch {
+    return [];
+  }
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from("suppliers")
+    .select("id, name, phone")
+    .eq("is_active", true);
+  const contactos = await getContactosProveedores();
+  const nuevos: string[] = [];
+  for (const p of data ?? []) {
+    if (contactos[p.id]) continue;
+    const id = String(p.phone ?? "").replace(/\D/g, "");
+    const telefono = id ? mapa.get(id)?.telefono : null;
+    if (telefono) {
+      contactos[p.id] = telefono;
+      nuevos.push(`${p.name} (${telefono})`);
+    }
+  }
+  if (nuevos.length) {
+    const { error } = await supabase.from("store_settings").upsert(
+      {
+        key: "contactosProveedores",
+        value: contactos,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "key" }
+    );
+    if (error) throw new Error(error.message);
+  }
+  return nuevos;
+}
+
 main()
   .then(async (r) => {
+    const nuevos = await completarContactos().catch(() => []);
+    if (nuevos.length)
+      r.lineas.push("", `Números de proveedores cargados solos: ${nuevos.join(" · ")}`);
     const fotos = await controlDeFotos().catch(() => null);
     if (fotos) {
       r.lineas.push(
