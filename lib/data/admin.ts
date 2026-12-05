@@ -49,12 +49,14 @@ export async function getSuppliers(): Promise<Supplier[]> {
 
     if (error) throw new Error(error.message);
 
+    const contactos = await getContactosProveedores();
     return (data ?? []).map((row) => ({
       id: row.id,
       name: row.name,
       phone: row.phone,
       defaultMarginPct: Number(row.default_margin_pct ?? 18),
       isActive: row.is_active ?? true,
+      contacto: contactos[row.id] ?? null,
     }));
   } catch (err) {
     console.error("[admin] proveedores:", err);
@@ -457,4 +459,22 @@ export async function getEstadoSincronizacion() {
       publicados: i.publicados,
     })),
   };
+}
+
+/**
+ * El número para hacerle pedidos a cada proveedor, por id.
+ *
+ * Vive en `store_settings` (clave `contactosProveedores`) y no en una columna
+ * de `suppliers`: es un dato que se carga a mano, de a uno, y así no hace falta
+ * cambiar la base para tenerlo.
+ */
+export async function getContactosProveedores(): Promise<Record<string, string>> {
+  if (!isSupabaseConfigured()) return {};
+  const { data } = await createAdminClient()
+    .from("store_settings")
+    .select("value")
+    .eq("key", "contactosProveedores")
+    .maybeSingle();
+  const valor = data?.value;
+  return valor && typeof valor === "object" ? (valor as Record<string, string>) : {};
 }

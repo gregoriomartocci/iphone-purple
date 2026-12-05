@@ -6,8 +6,15 @@ import { Loader2, Pencil, Plus } from "lucide-react";
 import { saveSupplierAction } from "@/app/admin/actions";
 import { WhatsAppLink } from "@/components/site/WhatsAppLink";
 import type { Supplier } from "@/types";
+import { numeroParaWhatsapp } from "@/lib/codigo-consulta";
 
-const EMPTY = { id: null as string | null, name: "", phone: "", defaultMarginPct: 5 };
+const EMPTY = {
+  id: null as string | null,
+  name: "",
+  phone: "",
+  contacto: "",
+  defaultMarginPct: 8,
+};
 
 export function SuppliersManager({
   suppliers,
@@ -29,6 +36,7 @@ export function SuppliersManager({
         name: draft.name.trim(),
         phone: draft.phone.trim() || null,
         defaultMarginPct: draft.defaultMarginPct,
+        contacto: draft.contacto.trim() || null,
       });
 
       if (result.ok) {
@@ -51,7 +59,7 @@ export function SuppliersManager({
             {draft.id ? "Editar proveedor" : "Nuevo proveedor"}
           </h2>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="text-muted-foreground mb-1.5 block text-xs">Nombre</span>
               <input
@@ -63,12 +71,30 @@ export function SuppliersManager({
             </label>
             <label className="block">
               <span className="text-muted-foreground mb-1.5 block text-xs">
-                WhatsApp <span className="text-muted-foreground">(opcional)</span>
+                Identificador en WhatsApp{" "}
+                <span className="text-muted-foreground">
+                  (lo usa el lector para reconocer sus listas)
+                </span>
               </span>
               <input
                 value={draft.phone}
                 onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
                 placeholder="+54 9 11 …"
+                className={fieldClass}
+              />
+            </label>
+            <label className="block">
+              <span className="text-muted-foreground mb-1.5 block text-xs">
+                WhatsApp para pedidos{" "}
+                <span className="text-muted-foreground">
+                  (su número real, para escribirle)
+                </span>
+              </span>
+              <input
+                value={draft.contacto}
+                onChange={(e) => setDraft({ ...draft, contacto: e.target.value })}
+                placeholder="+54 9 221 …"
+                inputMode="tel"
                 className={fieldClass}
               />
             </label>
@@ -134,14 +160,16 @@ export function SuppliersManager({
               <p className="text-foreground font-medium">{supplier.name}</p>
               <p className="text-muted-foreground mt-0.5 text-sm">
                 Margen por defecto {supplier.defaultMarginPct}%
-                {supplier.phone && ` · ${supplier.phone}`}
+                {numeroParaWhatsapp(supplier.contacto ?? supplier.phone)
+                  ? ` · pedidos al ${supplier.contacto ?? supplier.phone}`
+                  : " · falta el número para pedidos"}
               </p>
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              {supplier.phone && (
+              {numeroParaWhatsapp(supplier.contacto ?? supplier.phone) && (
                 <WhatsAppLink
-                  number={supplier.phone}
+                  number={numeroParaWhatsapp(supplier.contacto ?? supplier.phone)!}
                   message="¡Hola! ¿Me pasás la lista de hoy?"
                   variant="outline"
                   className="h-9 px-4 text-xs"
@@ -156,6 +184,7 @@ export function SuppliersManager({
                     id: supplier.id,
                     name: supplier.name,
                     phone: supplier.phone ?? "",
+                    contacto: supplier.contacto ?? "",
                     defaultMarginPct: supplier.defaultMarginPct,
                   })
                 }

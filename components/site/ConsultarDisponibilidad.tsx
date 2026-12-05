@@ -19,8 +19,14 @@ export function ConsultarDisponibilidad({
   whatsappNumber,
   equipo,
   hayStock,
+  codigo,
 }: {
   whatsappNumber: string;
+  /**
+   * Código de la variante. Va al final del mensaje para que en el panel se
+   * sepa al instante qué equipo es y a qué proveedor pedírselo.
+   */
+  codigo?: string;
   /** "iPhone 16 128GB · Sellado · Negro" */
   equipo: string;
   hayStock: boolean;
@@ -33,7 +39,7 @@ export function ConsultarDisponibilidad({
     return (
       <WhatsAppLink
         number={whatsappNumber}
-        message={`¡Hola! Me interesa el ${equipo}. ¿Me avisan cuando entre?`}
+        message={`¡Hola! Me interesa el ${equipo}. ¿Me avisan cuando entre?${codigo ? ` (código ${codigo})` : ""}`}
         className="w-full"
       >
         Avisame cuando entre
@@ -45,7 +51,7 @@ export function ConsultarDisponibilidad({
     <div className="flex flex-col gap-2.5">
       <WhatsAppLink
         number={whatsappNumber}
-        message={`¡Hola! Quería consultar disponibilidad del ${equipo} que vi en la web.`}
+        message={`¡Hola! Quería consultar disponibilidad del ${equipo} que vi en la web.${codigo ? ` (código ${codigo})` : ""}`}
         className="w-full"
       >
         Consultar disponibilidad

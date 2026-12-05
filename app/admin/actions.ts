@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getSettings, isSupabaseConfigured } from "@/lib/data";
-import { getOfertasPorVariante } from "@/lib/data/admin";
+import { getOfertasPorVariante, getContactosProveedores } from "@/lib/data/admin";
 import { parseSupplierList } from "@/lib/whatsapp/parser";
 import type { ParsedRow } from "@/types";
 import {
@@ -280,6 +280,7 @@ const SupplierSchema = z.object({
   name: z.string().min(2, "Falta el nombre del proveedor"),
   phone: z.string().nullable(),
   defaultMarginPct: z.number().min(0).max(300),
+  contacto: z.string().nullable().optional(),
 });
 
 export async function saveSupplierAction(
@@ -293,17 +294,42 @@ export async function saveSupplierAction(
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
-  const { id, name, phone, defaultMarginPct } = parsed.data;
+  const { id, name, phone, defaultMarginPct, contacto } = parsed.data;
 
   try {
     const supabase = createAdminClient();
     const payload = { name, phone, default_margin_pct: defaultMarginPct };
 
-    const { error } = id
-      ? await supabase.from("suppliers").update(payload).eq("id", id)
-      : await supabase.from("suppliers").insert({ ...payload, is_active: true });
+    const { data: guardado, error } = id
+      ? await supabase
+          .from("suppliers")
+          .update(payload)
+          .eq("id", id)
+          .select("id")
+          .single()
+      : await supabase
+          .from("suppliers")
+          .insert({ ...payload, is_active: true })
+          .select("id")
+          .single();
 
     if (error) throw new Error(error.message);
+
+    if (contacto !== undefined && guardado?.id) {
+      const contactos = await getContactosProveedores();
+      const limpio = contacto?.trim();
+      if (limpio) contactos[guardado.id] = limpio;
+      else delete contactos[guardado.id];
+      const { error: e } = await supabase.from("store_settings").upsert(
+        {
+          key: "contactosProveedores",
+          value: contactos,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "key" }
+      );
+      if (e) throw new Error(e.message);
+    }
 
     revalidatePath("/admin/proveedores");
     // La pantalla de WhatsApp muestra qué autores ya están cargados: sin esto,

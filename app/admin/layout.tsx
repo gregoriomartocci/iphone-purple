@@ -20,12 +20,14 @@ import {
   Megaphone,
   Truck,
   Wrench,
+  ScanSearch,
 } from "lucide-react";
 import { Logo } from "@/components/site/Logo";
 import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/admin", label: "Resumen", icon: LayoutDashboard },
+  { href: "/admin/c", label: "Consulta de cliente", icon: ScanSearch },
   { href: "/admin/whatsapp", label: "WhatsApp", icon: Smartphone },
   { href: "/admin/sincronizacion", label: "Sincronización", icon: History },
   { href: "/admin/importar", label: "Importar lista", icon: MessageSquareText },
