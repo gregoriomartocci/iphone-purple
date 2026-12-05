@@ -5,7 +5,7 @@ import { coloresOficiales } from "@/lib/colores";
 import { descriptorVisible } from "@/lib/catalog";
 import { getContactosProveedores } from "@/lib/data/admin";
 import { GRADE_LABELS, type Grade } from "@/types";
-import type { Consulta } from "@/lib/aviso-consulta";
+import type { ClienteConsulta, Consulta } from "@/lib/aviso-consulta";
 
 type Fila = {
   id: string;
@@ -23,7 +23,7 @@ type Fila = {
 };
 
 /** Las variantes cuyo código empieza así. Casi siempre una. */
-export type { Consulta };
+export type { ClienteConsulta, Consulta };
 export { textoDelAviso } from "@/lib/aviso-consulta";
 
 export async function buscarConsulta(codigo: string): Promise<Consulta[]> {
@@ -87,4 +87,27 @@ export async function buscarConsulta(codigo: string): Promise<Consulta[]> {
       stock: v.stock ?? 0,
     };
   });
+}
+
+/** El nombre del equipo de cada código, para contar qué más consultó un cliente. */
+export async function equiposDeCodigos(codigos: string[]): Promise<string[]> {
+  if (codigos.length === 0) return [];
+  const { data } = await createAdminClient()
+    .from("product_variants")
+    .select("id, storage, memoria, grade, products(name)");
+  const filas = (data ?? []) as unknown as {
+    id: string;
+    storage: string | null;
+    memoria: string | null;
+    grade: string;
+    products: { name: string } | null;
+  }[];
+  return codigos
+    .map((codigo) => filas.find((v) => codigoDe(v.id).startsWith(codigo)))
+    .filter((v): v is (typeof filas)[number] => Boolean(v))
+    .map((v) =>
+      [v.products?.name, v.memoria && `${v.memoria} RAM`, descriptorVisible(v.storage)]
+        .filter(Boolean)
+        .join(" ")
+    );
 }

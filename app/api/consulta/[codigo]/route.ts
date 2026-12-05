@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { buscarConsulta, textoDelAviso } from "@/lib/consulta";
+import {
+  buscarConsulta,
+  equiposDeCodigos,
+  textoDelAviso,
+  type ClienteConsulta,
+} from "@/lib/consulta";
 import { normalizarCodigo } from "@/lib/codigo-consulta";
 
 export const dynamic = "force-dynamic";
@@ -27,10 +32,23 @@ export async function GET(
     );
   }
   const sitio = process.env.NEXT_PUBLIC_APP_URL ?? url.origin;
+
+  // El lector manda lo que sabe del cliente como JSON; un nombre suelto también sirve.
+  const crudo = url.searchParams.get("cliente") ?? "";
+  let cliente: ClienteConsulta = {};
+  try {
+    const leido = JSON.parse(crudo) as ClienteConsulta & { codigosPrevios?: string[] };
+    cliente = {
+      ...leido,
+      consultasPrevias: await equiposDeCodigos((leido.codigosPrevios ?? []).slice(0, 3)),
+    };
+  } catch {
+    if (crudo) cliente = { nombre: crudo.slice(0, 80) };
+  }
   const texto = consultas
     .map((c) =>
       textoDelAviso(c, {
-        cliente: url.searchParams.get("cliente") ?? undefined,
+        cliente,
         pedido: url.searchParams.get("pedido") ?? undefined,
         sitio,
       })
