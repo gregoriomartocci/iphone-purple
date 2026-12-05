@@ -123,3 +123,38 @@ describe("cambioMenor", () => {
     expect(cambioMenor(1662.5, null)).toBe(false);
   });
 });
+
+describe("mejorExchange", () => {
+  const ahora = 1_800_000_000;
+  it("elige el USDT más barato con comisiones incluidas", async () => {
+    const { mejorExchange } = await import("@/lib/cotizacion");
+    expect(
+      mejorExchange(
+        {
+          belo: { totalAsk: 1759, time: ahora - 60 },
+          bybitp2p: { totalAsk: 1762, time: ahora - 30 },
+          saldo: { totalAsk: 1760.03, time: ahora - 90 },
+        },
+        ahora
+      )
+    ).toEqual({ exchange: "belo", venta: 1759 });
+  });
+
+  it("descarta precios de más de una hora, aunque sean más baratos", async () => {
+    const { mejorExchange } = await import("@/lib/cotizacion");
+    expect(
+      mejorExchange(
+        {
+          lemoncashp2p: { totalAsk: 1749.86, time: ahora - 3 * 86_400 },
+          belo: { totalAsk: 1759, time: ahora - 60 },
+        },
+        ahora
+      )?.exchange
+    ).toBe("belo");
+  });
+
+  it("sin datos útiles devuelve null", async () => {
+    const { mejorExchange } = await import("@/lib/cotizacion");
+    expect(mejorExchange({ x: { totalAsk: 0, time: ahora }, y: null }, ahora)).toBeNull();
+  });
+});
