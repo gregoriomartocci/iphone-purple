@@ -48,15 +48,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const nav = (
     <nav className="flex h-full flex-col">
-      <div className="border-line border-b px-5 py-6">
+      <div className="border-line border-b px-5 py-5">
         <Link
           href="/"
           aria-label="iPhone Purple — inicio"
-          className="inline-block transition-opacity hover:opacity-80"
+          className="mx-auto block w-fit transition-opacity hover:opacity-80"
         >
           {/* `onDark` explícito y no por omisión: el panel era claro, servía la
-              marca en blanco sobre fondo claro y el logo se veía fantasma. */}
-          <Logo tone="onDark" className="h-9" />
+              marca en blanco sobre fondo claro y el logo se veía fantasma.
+              Centrado y a 150 px: a 36 px de alto quedaba chico y corrido a la
+              izquierda; a todo el ancho, demasiado grande. */}
+          <Logo tone="onDark" className="h-auto w-[150px]" />
         </Link>
       </div>
 

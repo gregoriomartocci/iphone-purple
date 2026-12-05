@@ -130,28 +130,81 @@ export interface RegistroConsulta {
  */
 export async function registrarConsulta(c: Consulta, r: RegistroConsulta): Promise<void> {
   const supabase = createAdminClient();
-  const { error } = await supabase.from("consultas").upsert(
-    {
-      mensaje_id: r.mensajeId,
-      codigo: c.codigo,
-      variant_id: c.variantId ?? null,
-      equipo: c.equipo,
-      color: r.color,
-      proveedor_id: c.proveedorId ?? null,
-      proveedor: c.proveedor,
-      cliente_nombre: r.cliente.nombre ?? null,
-      cliente_agenda: r.cliente.agenda ?? null,
-      cliente_telefono: r.cliente.telefono ?? null,
-      cliente_jid: r.jid,
-      mensajes_previos: r.cliente.mensajesPrevios ?? null,
-      mensaje: r.pedido,
-      costo_usd: c.costoUsd,
-      precio_usd: c.precioUsd,
-      precio_ars: c.precioArs,
-    },
-    { onConflict: "mensaje_id", ignoreDuplicates: true }
-  );
+  const datos = {
+    mensaje_id: r.mensajeId,
+    codigo: c.codigo,
+    variant_id: c.variantId ?? null,
+    equipo: c.equipo,
+    color: r.color,
+    proveedor_id: c.proveedorId ?? null,
+    proveedor: c.proveedor,
+    cliente_nombre: r.cliente.nombre ?? null,
+    cliente_agenda: r.cliente.agenda ?? null,
+    cliente_telefono: r.cliente.telefono ?? null,
+    cliente_jid: r.jid,
+    mensajes_previos: r.cliente.mensajesPrevios ?? null,
+    mensaje: r.pedido,
+    costo_usd: c.costoUsd,
+    precio_usd: c.precioUsd,
+    precio_ars: c.precioArs,
+  };
+
+  /*
+   * Si el cliente tocó "Consultar disponibilidad" hace poco, la consulta ya
+   * existe —se guardó al tocar— pero sin saber quién era. El mensaje de
+   * WhatsApp la completa en vez de crear otra.
+   */
+  const { data: previa } = await supabase
+    .from("consultas")
+    .select("id")
+    .eq("codigo", c.codigo)
+    .is("cliente_jid", null)
+    .gte("created_at", new Date(Date.now() - 30 * 60_000).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const { error } = previa
+    ? await supabase.from("consultas").update(datos).eq("id", previa.id)
+    : await supabase
+        .from("consultas")
+        .upsert(datos, { onConflict: "mensaje_id", ignoreDuplicates: true });
   if (error) console.error("[consultas] no se pudo guardar:", error.message);
+}
+
+/**
+ * La consulta en el momento en que el cliente toca el botón, antes de que
+ * escriba: queda el equipo, el color y la hora aunque el mensaje de WhatsApp
+ * nunca llegue o el lector esté apagado. Toques repetidos del mismo equipo en
+ * el mismo minuto cuentan como uno.
+ */
+export async function registrarToqueWeb(
+  c: Consulta,
+  { color, texto }: { color: string | null; texto: string | null }
+): Promise<void> {
+  const supabase = createAdminClient();
+  const { data: reciente } = await supabase
+    .from("consultas")
+    .select("id")
+    .eq("codigo", c.codigo)
+    .is("cliente_jid", null)
+    .gte("created_at", new Date(Date.now() - 60_000).toISOString())
+    .limit(1)
+    .maybeSingle();
+  if (reciente) return;
+  const { error } = await supabase.from("consultas").insert({
+    codigo: c.codigo,
+    variant_id: c.variantId ?? null,
+    equipo: c.equipo,
+    color,
+    proveedor_id: c.proveedorId ?? null,
+    proveedor: c.proveedor,
+    mensaje: texto,
+    costo_usd: c.costoUsd,
+    precio_usd: c.precioUsd,
+    precio_ars: c.precioArs,
+  });
+  if (error) console.error("[consultas] no se pudo guardar el toque:", error.message);
 }
 
 /** El color que eligió el cliente, sacado de su mensaje. */

@@ -179,7 +179,12 @@ export default async function ConsultasPage({
 
       <ul className="space-y-4">
         {filas.map((c) => {
-          const nombre = c.cliente_agenda ?? c.cliente_nombre ?? "Sin nombre en WhatsApp";
+          const sinCliente =
+            !c.cliente_nombre && !c.cliente_agenda && !c.cliente_telefono;
+          const nombre =
+            c.cliente_agenda ??
+            c.cliente_nombre ??
+            (sinCliente ? "Cliente sin identificar todavía" : "Sin nombre en WhatsApp");
           const tel = c.cliente_telefono?.replace(/\D/g, "") ?? "";
           const telProv = c.proveedor_id ? telefonoProveedor.get(c.proveedor_id) : null;
           const equipo = [c.equipo, c.color].filter(Boolean).join(" · ");
@@ -211,9 +216,11 @@ export default async function ConsultasPage({
                   </p>
                   <p className="text-muted-foreground mt-0.5 text-xs">
                     {cuando(c.created_at)} ·{" "}
-                    {c.mensajes_previos
-                      ? `ya escribió ${c.mensajes_previos} mensajes`
-                      : "primera vez que escribe"}
+                    {sinCliente
+                      ? "tocó «Consultar disponibilidad» en la web; se completa cuando llega su mensaje"
+                      : c.mensajes_previos
+                        ? `ya escribió ${c.mensajes_previos} mensajes`
+                        : "primera vez que escribe"}
                   </p>
                 </div>
                 <span
@@ -257,7 +264,9 @@ export default async function ConsultasPage({
                   </a>
                 ) : (
                   <p className="text-muted-foreground border-line flex h-10 items-center justify-center rounded-full border px-4 text-center text-xs">
-                    Número oculto: respondé desde su chat
+                    {sinCliente
+                      ? "Buscá su mensaje en el WhatsApp del negocio"
+                      : "Número oculto: respondé desde su chat"}
                   </p>
                 )}
                 {telProv ? (
