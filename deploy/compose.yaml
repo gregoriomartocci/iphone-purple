@@ -1,0 +1,79 @@
+# Servidor propio de iPhone Purple. Ver docs/servidor-propio.md.
+#
+#   cd deploy && docker compose --env-file .env.produccion up -d --build
+#
+# Servicios:
+#   sitio    el sitio y el panel (Next.js), en el puerto 3000 de la propia máquina
+#   lector   el lector de WhatsApp, con su sesión en un volumen
+#   tareas   la actualización diaria del catálogo
+#   tunel    Cloudflare Tunnel: publica el sitio en el dominio sin abrir puertos
+
+name: iphone-purple
+
+services:
+  sitio:
+    build:
+      context: ..
+      dockerfile: deploy/sitio.Dockerfile
+      target: sitio
+      secrets:
+        - env
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+    env_file: .env.produccion
+    environment:
+      WHATSAPP_SERVIDOR_URL: http://lector:8080
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - cache-sitio:/app/.next/cache
+    restart: unless-stopped
+
+  lector:
+    build:
+      context: ..
+      dockerfile: Dockerfile.whatsapp
+    environment:
+      TOKEN_WHATSAPP: ${WHATSAPP_SERVIDOR_TOKEN}
+      CRON_SECRET: ${CRON_SECRET}
+      WHATSAPP_NUMERO: ${WHATSAPP_NUMERO}
+      SITIO_URL: http://sitio:3000
+      DIAS: "3"
+    volumes:
+      - datos-whatsapp:/datos
+    restart: unless-stopped
+
+  tareas:
+    build:
+      context: ..
+      dockerfile: deploy/sitio.Dockerfile
+      target: tareas
+    env_file: .env.produccion
+    environment:
+      WHATSAPP_SERVIDOR_URL: http://lector:8080
+      CONTACTOS_WHATSAPP: /datos/contactos-whatsapp.json
+    volumes:
+      - datos-whatsapp:/datos:ro
+      - informes:/app/informes-actualizacion
+    depends_on: [lector]
+    restart: unless-stopped
+
+  tunel:
+    image: cloudflare/cloudflared:2025.11.1
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on: [sitio]
+    restart: unless-stopped
+    profiles: [publico]
+
+secrets:
+  env:
+    file: .env.produccion
+
+volumes:
+  cache-sitio:
+  datos-whatsapp:
+  informes:

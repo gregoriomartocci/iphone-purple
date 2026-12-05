@@ -1,0 +1,17 @@
+# Lo que no entra en la imagen del sitio. Las claves (.env*) nunca: llegan
+# como variables al arrancar el contenedor.
+.git
+node_modules
+.next
+.claude
+.env*
+!deploy/.env.produccion.ejemplo
+.whatsapp-auth*
+*.log
+historico-whatsapp.ndjson
+mensajes-whatsapp.json
+contactos-whatsapp.json
+informes-actualizacion
+datos-proveedor
+fotos-proveedor
+tsconfig.tsbuildinfo

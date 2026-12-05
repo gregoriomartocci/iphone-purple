@@ -46,6 +46,13 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  /*
+   * Para el servidor propio (deploy/): un build "standalone" trae solo los
+   * archivos que el sitio necesita y arranca con `node server.js`, sin
+   * node_modules completo. Se activa con NEXT_OUTPUT=standalone para no
+   * cambiar nada en Vercel, que construye a su manera.
+   */
+  ...(process.env.NEXT_OUTPUT === "standalone" ? { output: "standalone" as const } : {}),
   images: {
     /*
      * Las fotos se sirven tal cual, sin el optimizador de Vercel.
