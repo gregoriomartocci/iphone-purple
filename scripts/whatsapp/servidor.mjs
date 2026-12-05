@@ -474,7 +474,8 @@ async function avisarConsulta(m) {
   if (!process.env.SITIO_URL || !process.env.CRON_SECRET) return;
 
   const url = new URL(`/api/consulta/${codigo}`, process.env.SITIO_URL);
-  if (m.pushName) url.searchParams.set("cliente", m.pushName);
+  const cliente = await datosDelCliente(m, jid, codigo);
+  url.searchParams.set("cliente", JSON.stringify(cliente));
   url.searchParams.set("pedido", texto.slice(0, 500));
   const r = await fetch(url, {
     headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
@@ -487,6 +488,59 @@ async function avisarConsulta(m) {
   const { texto: aviso } = await r.json();
   await enviarAMiMismo(aviso);
   console.log(`Consulta ${codigo}: aviso enviado a la propia línea`);
+}
+
+/**
+ * Lo que se sabe de quien consulta: cómo se llama en WhatsApp, cómo está
+ * agendado, su número cuando WhatsApp lo da, y su historia con la línea
+ * (cuántos mensajes mandó antes, desde cuándo y qué otros códigos consultó).
+ */
+async function datosDelCliente(m, jid, codigo) {
+  const id = jid.split("@")[0];
+  const alternativo = [m.key?.remoteJidAlt, m.key?.senderPn, m.key?.participantPn].find(
+    (j) => String(j ?? "").endsWith("@s.whatsapp.net")
+  );
+  const contacto = contactos.get(id) ?? {};
+  const telefono = jid.endsWith("@s.whatsapp.net")
+    ? id
+    : alternativo
+      ? String(alternativo).split("@")[0]
+      : (contacto.telefono ?? telefonoDeLid.get(id) ?? null);
+
+  let mensajesPrevios = 0;
+  let desde = null;
+  const codigosPrevios = new Set();
+  try {
+    const lineas = (await readFile(HISTORICO, "utf8")).split("\n");
+    for (const linea of lineas) {
+      if (!linea.includes(id)) continue;
+      const fila = JSON.parse(linea);
+      if (
+        fila.jid !== jid ||
+        fila.fecha >= new Date(Number(m.messageTimestamp) * 1000).toISOString()
+      )
+        continue;
+      mensajesPrevios += 1;
+      desde ??= fila.fecha;
+      const previo = fila.texto
+        ?.match(/c[oó]digo\s+([0-9a-f]{6})\b/i)?.[1]
+        ?.toUpperCase();
+      if (previo && previo !== codigo) codigosPrevios.add(previo);
+    }
+  } catch {
+    // Sin histórico, sin historia: se avisa igual.
+  }
+
+  return {
+    nombre: m.pushName ?? null,
+    agenda: contacto.agenda ?? null,
+    empresa: m.verifiedBizName ?? contacto.propio ?? null,
+    telefono,
+    mensajesPrevios,
+    desde,
+    codigosPrevios: [...codigosPrevios].slice(-3),
+    fecha: new Date(Number(m.messageTimestamp) * 1000).toISOString(),
+  };
 }
 
 /** El único envío que hace el lector: a su propio número, y a ningún otro. */
