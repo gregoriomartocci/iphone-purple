@@ -1,6 +1,9 @@
 /**
  * La cotización del dólar, que es de lo que cuelga todo precio en pesos. Es el
- * USDT de Binance P2P: lo que cuesta reponer los dólares con que se paga al proveedor.
+ * USDT más barato que se consigue en el día: lo que cuesta reponer los dólares
+ * con que se paga al proveedor. Se compara entre todos los exchanges y Binance
+ * P2P, y gana el menor, así el precio en pesos es el mejor posible para quien
+ * compra.
  *
  * Los proveedores cotizan en dólares y el catálogo publica en pesos, así que
  * este número multiplica a todo. Equivocarlo no rompe nada visiblemente: deja
@@ -119,6 +122,44 @@ export function mejorOfertaP2P(avisos: AvisoP2P[]): number | null {
   return precios.length > 0 ? Math.min(...precios) : null;
 }
 
+/** Lo que devuelve CriptoYa por exchange: el costo final de comprar USDT. */
+export interface CotizacionExchange {
+  /** Pesos por USDT, con las comisiones del exchange incluidas. */
+  totalAsk?: number;
+  /** Segundos Unix de cuándo se tomó el precio. */
+  time?: number;
+}
+
+/** Un precio de más de una hora ya no es el de hoy: CriptoYa guarda algunos de días. */
+const ANTIGUEDAD_MAXIMA_SEGUNDOS = 3_600;
+
+/**
+ * El exchange donde comprar USDT sale más barato, con comisiones incluidas.
+ *
+ * Se descartan los precios viejos: un exchange que no actualiza hace días
+ * queda primero con un número que ya no se consigue.
+ */
+export function mejorExchange(
+  datos: Record<string, unknown>,
+  ahoraSegundos = Date.now() / 1000
+): { exchange: string; venta: number } | null {
+  let mejor: { exchange: string; venta: number } | null = null;
+  for (const [exchange, valor] of Object.entries(datos)) {
+    const c = valor as CotizacionExchange | null;
+    if (!c || typeof c !== "object") continue;
+    const venta = Number(c.totalAsk);
+    const edad = ahoraSegundos - Number(c.time);
+    if (
+      !Number.isFinite(venta) ||
+      venta <= 0 ||
+      !(edad >= 0 && edad <= ANTIGUEDAD_MAXIMA_SEGUNDOS)
+    )
+      continue;
+    if (!mejor || venta < mejor.venta) mejor = { exchange, venta };
+  }
+  return mejor;
+}
+
 /** Por debajo de este cambio no vale la pena reescribir los precios del catálogo. */
 export const CAMBIO_MINIMO = 0.005;
 
@@ -129,41 +170,62 @@ export function cambioMenor(nueva: number, actual: number | null): boolean {
 }
 
 /**
- * Trae el USDT de Binance P2P, con dos respaldos.
- *
- * El endpoint de Binance es público pero no está documentado, y puede rechazar
- * pedidos según la región. Los respaldos son referencias del mismo mercado.
+ * El USDT más barato del día: compara todos los exchanges (CriptoYa, con
+ * comisiones) y Binance P2P (con sus filtros de confianza), y se queda con el
+ * menor. Si ninguna de las dos responde, cae en los respaldos de siempre.
  */
 export async function traerCotizacion(): Promise<Cotizacion> {
   const ahora = new Date().toISOString();
+  const pedir = async (url: string, init?: RequestInit) => {
+    const res = await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(10_000),
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as Record<string, unknown>;
+  };
+
+  const [exchanges, binance] = await Promise.allSettled([
+    pedir("https://criptoya.com/api/usdt/ars/1000").then(mejorExchange),
+    pedir("https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        asset: "USDT",
+        fiat: "ARS",
+        tradeType: "BUY",
+        page: 1,
+        rows: 20,
+        payTypes: [],
+        publisherType: null,
+        transAmount: 1_000_000,
+      }),
+    }).then((d) => mejorOfertaP2P((d.data ?? []) as AvisoP2P[])),
+  ]);
+
+  const candidatas: Cotizacion[] = [];
+  if (exchanges.status === "fulfilled" && exchanges.value)
+    candidatas.push({
+      venta: exchanges.value.venta,
+      fecha: ahora,
+      fuente: `usdt-${exchanges.value.exchange}`,
+    });
+  if (binance.status === "fulfilled" && binance.value)
+    candidatas.push({ venta: binance.value, fecha: ahora, fuente: "binance-p2p" });
+  if (candidatas.length > 0) return candidatas.sort((a, b) => a.venta - b.venta)[0];
+
+  return traerRespaldo(ahora);
+}
+
+/** Los respaldos de siempre, por si las dos fuentes principales no responden. */
+async function traerRespaldo(ahora: string): Promise<Cotizacion> {
   const fuentes: {
     nombre: string;
     url: string;
     init?: RequestInit;
     leer: (d: Record<string, unknown>) => Cotizacion | null;
   }[] = [
-    {
-      nombre: "binance-p2p",
-      url: "https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search",
-      init: {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          asset: "USDT",
-          fiat: "ARS",
-          tradeType: "BUY",
-          page: 1,
-          rows: 20,
-          payTypes: [],
-          publisherType: null,
-          transAmount: 1_000_000,
-        }),
-      },
-      leer: (d) => {
-        const venta = mejorOfertaP2P((d.data ?? []) as AvisoP2P[]);
-        return venta ? { venta, fecha: ahora, fuente: "binance-p2p" } : null;
-      },
-    },
     {
       nombre: "criptoya",
       url: "https://criptoya.com/api/binancep2p/usdt/ars/1000",
