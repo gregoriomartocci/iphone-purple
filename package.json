@@ -32,7 +32,8 @@
     "whatsapp": "node scripts/whatsapp/leer.mjs",
     "whatsapp:servidor": "node scripts/whatsapp/servidor.mjs",
     "auditar:mobile": "node scripts/auditar-mobile.mjs",
-    "catalogo:actualizar": "NODE_OPTIONS=--conditions=react-server tsx scripts/actualizar-catalogo.ts"
+    "catalogo:actualizar": "NODE_OPTIONS=--conditions=react-server tsx scripts/actualizar-catalogo.ts",
+    "base:respaldar": "tsx scripts/respaldo-base.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.106.0",

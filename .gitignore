@@ -83,3 +83,6 @@ contactos-whatsapp.json
 
 # Informes de la actualización diaria (locales)
 informes-actualizacion/
+
+# Claves del servidor propio
+deploy/.env.produccion
