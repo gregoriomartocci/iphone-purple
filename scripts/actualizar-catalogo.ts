@@ -1,0 +1,125 @@
+/**
+ * Actualización diaria del catálogo desde las listas de WhatsApp.
+ *
+ * Hace lo mismo que el panel —"Armar el plan" y "Publicar"—, sin nadie
+ * mirando entre los dos pasos. Por eso publica solo lo que pasó los
+ * controles del plan: una lista frenada (un precio que saltó, una lista que se
+ * achicó de golpe) no entra en ningún lote y queda para revisar a mano.
+ *
+ * Cada corrida deja un informe en informes-actualizacion/ y avisa con una
+ * notificación de macOS. Si no hay listas nuevas, no gasta nada y lo dice.
+ *
+ * Uso:
+ *   npm run catalogo:actualizar            arma y publica
+ *   npm run catalogo:actualizar -- --plan  solo arma el plan y lo muestra
+ *
+ * Lo corre todos los días launchd (ver docs/actualizacion-diaria.md).
+ */
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+const RAIZ = path.resolve(import.meta.dirname, "..");
+
+// Las variables del proyecto, como las lee Next en desarrollo.
+for (const linea of readFileSync(path.join(RAIZ, ".env.local"), "utf8").split("\n")) {
+  const m = linea.match(/^([A-Z0-9_]+)=(.*)$/);
+  if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^"|"$/g, "");
+}
+
+const soloPlan = process.argv.includes("--plan");
+const ahora = new Date();
+const sello = ahora.toISOString().slice(0, 16).replace(/[:T]/g, "-");
+
+function avisar(titulo: string, texto: string) {
+  try {
+    execFileSync("osascript", [
+      "-e",
+      `display notification ${JSON.stringify(texto)} with title ${JSON.stringify(titulo)}`,
+    ]);
+  } catch {
+    // Sin sesión gráfica no hay notificación; el informe queda igual.
+  }
+}
+
+async function main() {
+  const { armarPlan, publicarPlan } = await import("../lib/whatsapp/actualizar");
+  const lineas: string[] = [
+    `Actualización del catálogo · ${ahora.toLocaleString("es-AR")}`,
+    "",
+  ];
+
+  const plan = await armarPlan(2);
+  if (!plan.ok) {
+    lineas.push(`Sin cambios: ${plan.error}`);
+    return { lineas, titulo: "Catálogo sin cambios", resumen: plan.error };
+  }
+
+  const { lotes, frenadas, sinStock, avisos, dollarRate, listasInterpretadas } =
+    plan.data;
+  const filas = lotes.reduce((n, l) => n + l.filas.length, 0);
+  lineas.push(
+    `Listas leídas: ${listasInterpretadas} · dólar ${dollarRate}`,
+    `Para publicar: ${filas} equipos de ${lotes.length} proveedores · ${sinStock.length} quedan sin stock`,
+    ""
+  );
+  for (const l of lotes) {
+    lineas.push(`${l.proveedorNombre} (margen ${l.marginPct} %):`);
+    l.filas.forEach((f, i) => {
+      const p = l.previa[i];
+      lineas.push(
+        `  ${f.model} ${f.memory ? f.memory + " " : ""}${f.storage} ${f.grade} → $ ${p.precioArs.toLocaleString("es-AR")} (${p.coincidencia.tipo})`
+      );
+    });
+  }
+  if (frenadas.length) {
+    lineas.push("", "FRENADAS, para revisar en el panel:");
+    for (const f of frenadas)
+      lineas.push(`  ${f.proveedor}: ${f.revisiones.map((r) => r.detalle).join(" · ")}`);
+  }
+  for (const a of avisos)
+    lineas.push("", `Avisos de ${a.proveedor}:`, ...a.textos.map((t) => `  ${t}`));
+
+  if (soloPlan || lotes.length === 0) {
+    return {
+      lineas,
+      titulo: soloPlan ? "Plan armado (sin publicar)" : "Nada para publicar",
+      resumen: `${filas} equipos listos · ${frenadas.length} listas frenadas`,
+    };
+  }
+
+  const { publicados, enCero } = await publicarPlan({
+    lotes: lotes.map((l) => ({
+      proveedorId: l.proveedorId,
+      marginPct: l.marginPct,
+      rawText: l.rawText,
+      filas: l.filas,
+      listaCompleta: l.listaCompleta,
+    })),
+    sinStock,
+    dollarRate,
+  });
+  lineas.push("", `PUBLICADO: ${publicados} equipos actualizados · ${enCero} sin stock`);
+  return {
+    lineas,
+    titulo: frenadas.length
+      ? "Catálogo actualizado, con listas para revisar"
+      : "Catálogo actualizado",
+    resumen: `${publicados} equipos al día${frenadas.length ? ` · ${frenadas.length} listas frenadas` : ""}`,
+  };
+}
+
+main()
+  .then(({ lineas, titulo, resumen }) => {
+    const dir = path.join(RAIZ, "informes-actualizacion");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, `${sello}.txt`), lineas.join("\n") + "\n");
+    console.log(lineas.join("\n"));
+    avisar(titulo, resumen);
+  })
+  .catch((e) => {
+    const texto = e instanceof Error ? e.message : String(e);
+    console.error("La actualización falló:", texto);
+    avisar("La actualización del catálogo falló", texto.slice(0, 120));
+    process.exit(1);
+  });
