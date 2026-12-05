@@ -294,6 +294,12 @@ export interface Supplier {
   /** Margen por defecto en porcentaje: 18 significa +18%. */
   defaultMarginPct: number;
   isActive: boolean;
+  /**
+   * Número de WhatsApp para hacerle pedidos. Distinto de `phone`, que guarda
+   * cómo lo identifica WhatsApp en los grupos (a veces un id interno, no un
+   * número) y sirve para reconocer sus listas.
+   */
+  contacto?: string | null;
 }
 
 export type ImportStatus = "draft" | "approved" | "discarded";
