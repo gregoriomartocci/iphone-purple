@@ -110,7 +110,9 @@ describe("lista para clientes", () => {
   it("junta los colores al mismo precio y muestra batería y grado en seminuevos", () => {
     const texto = armarListaClientes(catalogo, opciones);
     expect(texto).toContain("256GB · Burgundy / Glacier — *USD 1.394*");
-    expect(texto).toContain("*iPhone 15 Pro* 256GB · Natural · 🔋 91 % · A — *USD 643*");
+    expect(texto).toContain(
+      "*iPhone 15 Pro*\n▫️ 256GB · A · 🔋91% — *USD 643*\n      _Natural_"
+    );
   });
 
   it("garantía oficial Apple solo si hay Apple sellado; 3 meses en seminuevos", () => {
