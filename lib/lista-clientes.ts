@@ -149,34 +149,48 @@ function bloqueSellados(lineas: Linea[]): string[] {
     let anterior = "";
     for (const { producto, variante } of g.lineas) {
       if (producto.id !== anterior) {
+        // Un renglón en blanco entre modelos: en el celular la lista se lee
+        // de corrido y sin aire los modelos se pegan.
+        if (anterior) salida.push("");
         salida.push(`*${producto.name}*`);
         anterior = producto.id;
       }
       const detalle = [...capacidad(variante), colores(variante)]
         .filter(Boolean)
         .join(" · ");
-      salida.push(`   ▫️ ${detalle || "Único"} — *${precioLista(variante.priceUsd)}*`);
+      salida.push(`▫️ ${detalle || "Único"} — *${precioLista(variante.priceUsd)}*`);
     }
   }
   return salida;
 }
 
+/**
+ * Seminuevos agrupados por modelo, como los sellados. Cada equipo en una
+ * línea corta —capacidad, grado, batería y precio— y los colores abajo: todo
+ * en un renglón medía el doble del ancho del celular y se cortaba en
+ * cualquier lado.
+ */
 function bloqueSeminuevos(lineas: Linea[]): string[] {
   const salida: string[] = [];
   for (const g of grupos(lineas)) {
     salida.push("", `${g.emoji} *${g.titulo.toUpperCase()}*`);
+    let anterior = "";
     for (const { producto, variante } of g.lineas) {
+      if (producto.id !== anterior) {
+        if (anterior) salida.push("");
+        salida.push(`*${producto.name}*`);
+        anterior = producto.id;
+      }
       const detalle = [
         ...capacidad(variante),
-        colores(variante),
-        variante.batteryHealth != null ? `🔋 ${variante.batteryHealth} %` : null,
         GRADO_CORTO[variante.grade],
+        variante.batteryHealth != null ? `🔋${variante.batteryHealth}%` : null,
       ]
         .filter(Boolean)
         .join(" · ");
-      salida.push(
-        `▫️ *${producto.name}* ${detalle} — *${precioLista(variante.priceUsd)}*`
-      );
+      salida.push(`▫️ ${detalle} — *${precioLista(variante.priceUsd)}*`);
+      const tonos = colores(variante);
+      if (tonos) salida.push(`      _${tonos}_`);
     }
   }
   return salida;
