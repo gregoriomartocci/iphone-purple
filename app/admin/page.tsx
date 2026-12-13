@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowRight, Database } from "lucide-react";
 import { getDashboardStats, getSales } from "@/lib/data/admin";
 import { getSettings, isSupabaseConfigured } from "@/lib/data";
 import { formatARS } from "@/utils/format";
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
 
 export const metadata: Metadata = { title: "Resumen" };
 
@@ -158,7 +159,7 @@ export default async function AdminDashboard() {
         </section>
       </div>
 
-      {stats.pendingLeads > 0 && (
+      {PLAN_CANJE_ACTIVO && stats.pendingLeads > 0 && (
         <Link
           href="/admin/plan-canje"
           className="vidrio-sutil vidrio-sutil-hover mt-6 flex items-center justify-between gap-4 rounded-2xl p-5"

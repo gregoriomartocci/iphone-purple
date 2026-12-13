@@ -70,8 +70,8 @@ export default function OpengraphImage() {
           lineHeight: 1.35,
         }}
       >
-        Sellados y seminuevos con garantía escrita. Plan Canje por tu usado y servicio
-        técnico propio.
+        Sellados y seminuevos con garantía escrita, servicio técnico propio y envíos a
+        todo el país.
       </div>
     </div>,
     size

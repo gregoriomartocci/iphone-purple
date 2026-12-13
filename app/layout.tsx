@@ -42,7 +42,7 @@ export const metadata: Metadata = {
     template: "%s | iPhone Purple La Plata",
   },
   description:
-    "Venta de iPhone, iPad, Mac, Apple Watch y celulares en La Plata, con garantía escrita y factura. Stock real publicado, Plan Canje por tu equipo usado, servicio técnico propio y envíos a todo el país.",
+    "Venta de iPhone, iPad, Mac, Apple Watch y celulares en La Plata, con garantía escrita y factura. Stock real publicado, servicio técnico propio y envíos a todo el país.",
   // Van del término más específico al más general: primero cómo busca alguien
   // de la zona, después el modelo concreto, y al final la categoría amplia.
   keywords: [
@@ -53,7 +53,6 @@ export const metadata: Metadata = {
     "iPhone usado La Plata",
     "reparación de iPhone La Plata",
     "servicio técnico Apple La Plata",
-    "plan canje iPhone",
     "iPhone 17",
     "iPhone 16",
     "iPhone 15",
@@ -78,12 +77,13 @@ export const metadata: Metadata = {
     siteName: "iPhone Purple",
     title: "iPhone Purple — iPhone y productos Apple en La Plata",
     description:
-      "iPhone, iPad, Mac y Apple Watch con garantía escrita en La Plata. Stock real, Plan Canje y servicio técnico propio.",
+      "iPhone, iPad, Mac y Apple Watch con garantía escrita en La Plata. Stock real y servicio técnico propio.",
   },
   twitter: {
     card: "summary_large_image",
     title: "iPhone Purple — Apple en La Plata",
-    description: "iPhone, iPad y Mac con garantía en La Plata. Stock real y Plan Canje.",
+    description:
+      "iPhone, iPad y Mac con garantía en La Plata. Stock real y servicio técnico.",
   },
   robots: {
     index: true,

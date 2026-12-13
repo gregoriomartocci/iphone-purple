@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/data";
 import { GRADES } from "@/types";
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
 
 const TradeInSchema = z.object({
   brand: z.string().min(1, "Falta la marca"),
@@ -33,6 +34,10 @@ export type TradeInResult = { ok: true } | { ok: false; error: string };
  * cortarle el camino al cliente, no.
  */
 export async function submitTradeIn(input: TradeInInput): Promise<TradeInResult> {
+  if (!PLAN_CANJE_ACTIVO) {
+    return { ok: false, error: "El Plan Canje no está disponible por ahora." };
+  }
+
   const parsed = TradeInSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisá los datos" };

@@ -32,6 +32,7 @@ export {
   GRADE_MULTIPLIER,
   quoteTradeIn,
 } from "@/lib/catalog";
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
 
 /**
  * Puerta única a los datos del sitio.
@@ -588,6 +589,10 @@ export async function getRepairServices(): Promise<RepairService[]> {
 }
 
 export async function getPosts(): Promise<Post[]> {
+  return sinNotasDeCanje(await todosLosPosts());
+}
+
+async function todosLosPosts(): Promise<Post[]> {
   if (!isSupabaseConfigured()) return seed.POSTS;
   try {
     return await db.fetchPosts();
@@ -595,6 +600,12 @@ export async function getPosts(): Promise<Post[]> {
     console.error("[data] Supabase falló, uso la semilla:", err);
     return seed.POSTS;
   }
+}
+
+/** Con el Plan Canje apagado, la nota que lo explica tampoco se publica. */
+function sinNotasDeCanje(posts: Post[]): Post[] {
+  if (PLAN_CANJE_ACTIVO) return posts;
+  return posts.filter((p) => !p.slug.includes("plan-canje"));
 }
 
 export async function getPost(slug: string): Promise<Post | null> {

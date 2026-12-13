@@ -7,7 +7,7 @@ import { PageHero, PAGE_PHOTOS } from "@/components/site/PageHero";
 export const metadata: Metadata = {
   title: "Blog: guías para comprar un iPhone",
   description:
-    "Guías para comprar mejor: comparativas entre modelos, cómo revisar un iPhone usado antes de pagarlo, cuánto dura la batería y cómo se calcula el Plan Canje.",
+    "Guías para comprar mejor: comparativas entre modelos, cómo revisar un iPhone usado antes de pagarlo y cuánto dura la batería.",
   alternates: { canonical: "/blog" },
 };
 
