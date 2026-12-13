@@ -57,10 +57,41 @@ export interface PlanParaRevisar {
   listasInterpretadas: number;
 }
 
+/**
+ * Un paso de `armarPlan`, para mostrar en vivo qué está haciendo.
+ *
+ * `porcentaje` es el avance total estimado (0 a 100). Interpretar las listas
+ * es lo único que tarda —cada una es una llamada al intérprete—, así que se
+ * lleva casi toda la barra: leer va de 0 a 10, las listas de 10 a 90 y el
+ * cierre de 90 a 100.
+ */
+export interface Progreso {
+  texto: string;
+  porcentaje: number;
+  estado: "trabajando" | "ok" | "aviso" | "error";
+}
+
 /** Lee los mensajes del lector, interpreta las listas nuevas y arma el plan. No escribe. */
-export async function armarPlan(dias = 3): Promise<Resultado<PlanParaRevisar>> {
+export async function armarPlan(
+  dias = 3,
+  avisar: (p: Progreso) => void = () => {}
+): Promise<Resultado<PlanParaRevisar>> {
+  avisar({
+    texto: `Leyendo los mensajes de los últimos ${dias} días del lector…`,
+    porcentaje: 2,
+    estado: "trabajando",
+  });
   const mensajes = await pedirMensajes(dias);
-  if (!mensajes.ok) return { ok: false, error: mensajes.detalle };
+  if (!mensajes.ok) {
+    avisar({ texto: mensajes.detalle, porcentaje: 2, estado: "error" });
+    return { ok: false, error: mensajes.detalle };
+  }
+  const totalMensajes = mensajes.datos.chats.reduce((n, c) => n + c.mensajes.length, 0);
+  avisar({
+    texto: `${totalMensajes} mensajes en ${mensajes.datos.chats.length} chats.`,
+    porcentaje: 6,
+    estado: "ok",
+  });
 
   try {
     const supabase = createAdminClient();
@@ -97,6 +128,11 @@ export async function armarPlan(dias = 3): Promise<Resultado<PlanParaRevisar>> {
     );
 
     if (listas.length === 0) {
+      avisar({
+        texto: "Ningún proveedor mandó una lista nueva desde la última importación.",
+        porcentaje: 100,
+        estado: "aviso",
+      });
       return {
         ok: false,
         error:
@@ -108,13 +144,31 @@ export async function armarPlan(dias = 3): Promise<Resultado<PlanParaRevisar>> {
     const avisos: PlanParaRevisar["avisos"] = [];
     const textoDe = new Map<string, string>();
 
-    for (const lista of listas) {
+    avisar({
+      texto: `${listas.length} ${listas.length === 1 ? "lista nueva" : "listas nuevas"}: ${listas.map((l) => l.proveedor.name).join(", ")}.`,
+      porcentaje: 10,
+      estado: "ok",
+    });
+    const avance = (i: number) => 10 + Math.round((80 * i) / listas.length);
+
+    for (const [i, lista] of listas.entries()) {
+      const nombre = lista.proveedor.name;
+      avisar({
+        texto: `Interpretando la lista de ${nombre} (${i + 1} de ${listas.length})…`,
+        porcentaje: avance(i),
+        estado: "trabajando",
+      });
       // Si falla un proveedor, los demás siguen: ya se pagó por interpretarlos.
       let leidas: ParsedRow[];
       let warnings: string[];
       try {
         ({ rows: leidas, warnings } = await parseSupplierList(lista.mensaje.texto));
       } catch (err) {
+        avisar({
+          texto: `${nombre}: no se pudo interpretar.`,
+          porcentaje: avance(i + 1),
+          estado: "error",
+        });
         avisos.push({
           proveedor: lista.proveedor.name,
           textos: [
@@ -125,6 +179,11 @@ export async function armarPlan(dias = 3): Promise<Resultado<PlanParaRevisar>> {
       }
       const rows = ultimaPorEquipo(leidas);
       if (rows.length === 0) {
+        avisar({
+          texto: `${nombre}: no se encontró ningún equipo en el mensaje.`,
+          porcentaje: avance(i + 1),
+          estado: "aviso",
+        });
         avisos.push({
           proveedor: lista.proveedor.name,
           textos: ["No se encontró ningún equipo en el mensaje."],
@@ -138,11 +197,21 @@ export async function armarPlan(dias = 3): Promise<Resultado<PlanParaRevisar>> {
         filasAnteriores: ultima.get(lista.proveedor.id)?.filas ?? [],
       });
       textoDe.set(lista.proveedor.id, lista.mensaje.texto);
+      avisar({
+        texto: `${nombre}: ${rows.length} ${rows.length === 1 ? "equipo" : "equipos"}${warnings.length > 0 ? `, ${warnings.length} ${warnings.length === 1 ? "línea" : "líneas"} sin leer` : ""}.`,
+        porcentaje: avance(i + 1),
+        estado: warnings.length > 0 ? "aviso" : "ok",
+      });
       if (warnings.length > 0) {
         avisos.push({ proveedor: lista.proveedor.name, textos: warnings });
       }
     }
 
+    avisar({
+      texto: "Comparando precios entre proveedores y buscando el más barato…",
+      porcentaje: 92,
+      estado: "trabajando",
+    });
     const plan = planificarPublicacion(
       sumarListasVigentes(interpretadas, proveedores, (id) => ultima.get(id)?.filas),
       settings.dollarRate
@@ -200,6 +269,13 @@ export async function armarPlan(dias = 3): Promise<Resultado<PlanParaRevisar>> {
       });
     }
 
+    const equipos = [...porProveedor.values()].reduce((n, l) => n + l.filas.length, 0);
+    avisar({
+      texto: `Plan listo: ${equipos} equipos para publicar${plan.frenadas.length > 0 ? `, ${plan.frenadas.length} ${plan.frenadas.length === 1 ? "lista frenada" : "listas frenadas"} para revisar` : ""}.`,
+      porcentaje: 100,
+      estado: "ok",
+    });
+
     return {
       ok: true,
       data: {
@@ -216,6 +292,11 @@ export async function armarPlan(dias = 3): Promise<Resultado<PlanParaRevisar>> {
     };
   } catch (err) {
     console.error("[whatsapp] planificar:", err);
+    avisar({
+      texto: err instanceof Error ? err.message : "No se pudo armar el plan.",
+      porcentaje: 100,
+      estado: "error",
+    });
     return {
       ok: false,
       error: err instanceof Error ? err.message : "No se pudo armar el plan.",
