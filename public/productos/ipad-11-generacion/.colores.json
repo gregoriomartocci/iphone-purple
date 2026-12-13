@@ -1,5 +1,7 @@
 {
   "1.jpg": ["Silver"],
   "2.jpg": ["Blue"],
-  "3.jpg": ["Yellow"]
+  "3.jpg": ["Yellow"],
+  "4.jpg": ["Pink"],
+  "5.jpg": ["Blue", "Pink", "Yellow", "Silver"]
 }
