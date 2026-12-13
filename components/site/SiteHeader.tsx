@@ -6,10 +6,11 @@ import { useEffect, useState } from "react";
 import { Menu, Search, User, X } from "lucide-react";
 import { Logo } from "./Logo";
 import { cn } from "@/lib/utils";
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
 
 const LINKS = [
   { href: "/catalogo", label: "Catálogo" },
-  { href: "/plan-canje", label: "Plan Canje" },
+  ...(PLAN_CANJE_ACTIVO ? [{ href: "/plan-canje", label: "Plan Canje" }] : []),
   { href: "/reparaciones", label: "Reparaciones" },
   { href: "/contacto", label: "Contacto" },
 ];

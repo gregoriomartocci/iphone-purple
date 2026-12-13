@@ -11,6 +11,7 @@ import { fichaTecnica } from "@/lib/data/ficha-tecnica";
 import type { Product, Variant } from "@/types";
 import { GRADE_LABELS, GRADE_SPECS } from "@/types";
 import { descriptorVisible } from "@/lib/catalog";
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
 
 /**
  * Ficha técnica completa del equipo.
@@ -110,11 +111,16 @@ const RESPALDOS = [
     titulo: "Servicio técnico propio",
     texto: "No dependemos de terceros para reparar lo que vendemos.",
   },
-  {
-    icon: RotateCcw,
-    titulo: "Plan Canje",
-    texto: "Entregás tu equipo usado como parte de pago y pagás solo la diferencia.",
-  },
+  ...(PLAN_CANJE_ACTIVO
+    ? [
+        {
+          icon: RotateCcw,
+          titulo: "Plan Canje",
+          texto:
+            "Entregás tu equipo usado como parte de pago y pagás solo la diferencia.",
+        },
+      ]
+    : []),
   {
     icon: Truck,
     titulo: "Retiro o envío",

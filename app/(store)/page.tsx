@@ -8,6 +8,7 @@ import { ProductRail } from "@/components/site/ProductRail";
 import { Faq, faqJsonLd } from "@/components/site/Faq";
 import { getBestsellers, getNewArrivals } from "@/lib/data";
 import { cn } from "@/lib/utils";
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
 
 export const metadata: Metadata = {
   // La portada es la que compite por "iPhone La Plata", así que lleva el
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
     absolute: "iPhone Purple — Comprar iPhone y productos Apple en La Plata",
   },
   description:
-    "Venta de iPhone, iPad, Mac y Apple Watch en La Plata, con garantía escrita y factura. Stock real publicado, Plan Canje por tu usado y servicio técnico propio.",
+    "Venta de iPhone, iPad, Mac y Apple Watch en La Plata, con garantía escrita y factura. Stock real publicado y servicio técnico propio.",
   alternates: { canonical: "/" },
 };
 
@@ -29,12 +30,16 @@ const SHORTCUTS = [
     title: "Ver el catálogo",
     text: "Todo lo que tenemos hoy, con precio y stock actualizado.",
   },
-  {
-    href: "/plan-canje",
-    icon: RefreshCcw,
-    title: "Plan Canje",
-    text: "Cotizá tu equipo usado y descontalo del que te quieras llevar.",
-  },
+  ...(PLAN_CANJE_ACTIVO
+    ? [
+        {
+          href: "/plan-canje",
+          icon: RefreshCcw,
+          title: "Plan Canje",
+          text: "Cotizá tu equipo usado y descontalo del que te quieras llevar.",
+        },
+      ]
+    : []),
   {
     href: "/reparaciones",
     icon: Wrench,
@@ -90,7 +95,12 @@ export default async function HomePage() {
       {/* Tres accesos: el 90 % de las visitas viene por una de estas tres puertas.
           El id es el destino de la flecha "Ver más" de la portada. */}
       <section id="catalogo" className="shell scroll-mt-20 py-12 sm:py-14">
-        <div className="aparece-escalonado grid gap-5 sm:grid-cols-3">
+        <div
+          className={cn(
+            "aparece-escalonado grid gap-5",
+            SHORTCUTS.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"
+          )}
+        >
           {SHORTCUTS.map(({ href, icon: Icon, title, text }, i) => (
             <Link
               key={href}
@@ -140,46 +150,53 @@ export default async function HomePage() {
           medio, además de empujar el canje, que es lo que más consultas trae. */}
       <section className="bg-ink text-white">
         <div className="shell py-20 sm:py-24">
-          <div className="aparece grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
-            <div>
-              {/* Blanco al 60 %, no `text-foreground`: los tokens del tema
+          {PLAN_CANJE_ACTIVO && (
+            <div className="aparece grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
+              <div>
+                {/* Blanco al 60 %, no `text-foreground`: los tokens del tema
                   claro son tinta casi negra y sobre esta banda desaparecían.
                   Quedaron así al sacar el violeta del cuerpo. */}
-              <p className="eyebrow text-white/60">Plan Canje</p>
-              <h2 className="mt-3 text-3xl leading-[1.1] font-semibold sm:text-4xl">
-                Tu equipo usado vale más
-                <br />
-                de lo que pensás.
-              </h2>
-              <p className="mt-5 max-w-md leading-relaxed text-white/70">
-                Cotizalo en dos minutos y descontá ese valor del que te quieras llevar. Te
-                decimos el número en pantalla, sin vueltas ni letra chica.
-              </p>
-              <Link
-                href="/plan-canje"
-                className="text-ink mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-sm font-medium transition-colors hover:bg-white/90"
-              >
-                Cotizar mi equipo
-                <ArrowRight className="size-4" />
-              </Link>
-            </div>
+                <p className="eyebrow text-white/60">Plan Canje</p>
+                <h2 className="mt-3 text-3xl leading-[1.1] font-semibold sm:text-4xl">
+                  Tu equipo usado vale más
+                  <br />
+                  de lo que pensás.
+                </h2>
+                <p className="mt-5 max-w-md leading-relaxed text-white/70">
+                  Cotizalo en dos minutos y descontá ese valor del que te quieras llevar.
+                  Te decimos el número en pantalla, sin vueltas ni letra chica.
+                </p>
+                <Link
+                  href="/plan-canje"
+                  className="text-ink mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-sm font-medium transition-colors hover:bg-white/90"
+                >
+                  Cotizar mi equipo
+                  <ArrowRight className="size-4" />
+                </Link>
+              </div>
 
-            {/* La narración ya está adentro de la foto —el equipo de entrada a
+              {/* La narración ya está adentro de la foto —el equipo de entrada a
                 la izquierda, el Pro a la derecha—, así que reemplaza a los dos
                 renders y a la flecha que los separaba. El pie lo dice en
                 palabras para quien mira rápido. */}
-            <div className="relative aspect-3/2 overflow-hidden rounded-2xl ring-1 ring-white/10">
-              <Image
-                src={CANJE_FOTO}
-                alt="Dos iPhone parados de dorso, uno al lado del otro: el que se entrega y el que se lleva"
-                fill
-                sizes="(min-width: 1024px) 46vw, 90vw"
-                className="parallax-foto object-cover"
-              />
+              <div className="relative aspect-3/2 overflow-hidden rounded-2xl ring-1 ring-white/10">
+                <Image
+                  src={CANJE_FOTO}
+                  alt="Dos iPhone parados de dorso, uno al lado del otro: el que se entrega y el que se lleva"
+                  fill
+                  sizes="(min-width: 1024px) 46vw, 90vw"
+                  className="parallax-foto object-cover"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
-          <div className="aparece-escalonado mt-20 grid gap-8 border-t border-white/10 pt-12 sm:grid-cols-3">
+          <div
+            className={cn(
+              "aparece-escalonado grid gap-8 sm:grid-cols-3",
+              PLAN_CANJE_ACTIVO && "mt-20 border-t border-white/10 pt-12"
+            )}
+          >
             {TRUST.map((item) => (
               <div key={item.title}>
                 <ShieldCheck className="size-5 text-white/70" />
@@ -230,12 +247,13 @@ export default async function HomePage() {
             </div>
 
             <div>
-              <h3 className="text-lg font-medium">Canje y servicio técnico</h3>
+              <h3 className="text-lg font-medium">
+                {PLAN_CANJE_ACTIVO ? "Canje y servicio técnico" : "Servicio técnico"}
+              </h3>
               <p className="text-muted-foreground mt-3 leading-relaxed">
-                Tomamos tu iPhone usado como parte de pago: cotizalo en el sitio y pagás
-                solo la diferencia. Y si lo que necesitás es arreglarlo, tenemos servicio
-                técnico propio para pantalla, batería, pin de carga y cámara, con
-                diagnóstico sin cargo.
+                {PLAN_CANJE_ACTIVO
+                  ? "Tomamos tu iPhone usado como parte de pago: cotizalo en el sitio y pagás solo la diferencia. Y si lo que necesitás es arreglarlo, tenemos servicio técnico propio para pantalla, batería, pin de carga y cámara, con diagnóstico sin cargo."
+                  : "Tenemos servicio técnico propio para pantalla, batería, pin de carga y cámara, con diagnóstico sin cargo."}
               </p>
             </div>
           </div>

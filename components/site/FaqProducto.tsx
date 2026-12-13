@@ -1,4 +1,5 @@
 import type { Product } from "@/types";
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
 
 /**
  * Preguntas frecuentes de la ficha de producto.
@@ -30,10 +31,14 @@ function preguntas(product: Product, esSellado: boolean): { q: string; a: string
       q: "¿Hacen envíos?",
       a: "Sí, a todo el país. También podés retirarlo en el local de La Plata sin costo.",
     },
-    {
-      q: "¿Puedo entregar mi equipo actual como parte de pago?",
-      a: "Sí. Cotizalo en el Plan Canje del sitio, te decimos cuánto te tomamos y pagás solo la diferencia.",
-    },
+    ...(PLAN_CANJE_ACTIVO
+      ? [
+          {
+            q: "¿Puedo entregar mi equipo actual como parte de pago?",
+            a: "Sí. Cotizalo en el Plan Canje del sitio, te decimos cuánto te tomamos y pagás solo la diferencia.",
+          },
+        ]
+      : []),
     {
       q: "¿Qué garantía tiene?",
       a: "Seis meses por escrito, con factura, y servicio técnico propio. Si falla dentro del plazo lo resolvemos nosotros.",

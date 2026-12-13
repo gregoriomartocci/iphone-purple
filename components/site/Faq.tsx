@@ -1,3 +1,5 @@
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
+
 /**
  * Preguntas frecuentes.
  *
@@ -23,10 +25,14 @@ export const PREGUNTAS = [
     q: "¿Qué garantía tienen?",
     a: "Todos los equipos llevan garantía escrita de seis meses con factura. Si algo falla dentro de ese plazo lo resolvemos nosotros, con servicio técnico propio.",
   },
-  {
-    q: "¿Puedo entregar mi iPhone usado como parte de pago?",
-    a: "Sí, es el Plan Canje. Cotizás tu equipo en el sitio en dos minutos, te decimos cuánto te tomamos por él, y pagás solo la diferencia contra el que te quieras llevar.",
-  },
+  ...(PLAN_CANJE_ACTIVO
+    ? [
+        {
+          q: "¿Puedo entregar mi iPhone usado como parte de pago?",
+          a: "Sí, es el Plan Canje. Cotizás tu equipo en el sitio en dos minutos, te decimos cuánto te tomamos por él, y pagás solo la diferencia contra el que te quieras llevar.",
+        },
+      ]
+    : []),
   {
     q: "¿Hace falta crear una cuenta para comprar?",
     a: "No. Podés armar el pedido y confirmarlo sin registrarte. La cuenta es opcional y sirve para guardar favoritos y seguir tus pedidos.",

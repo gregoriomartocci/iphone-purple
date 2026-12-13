@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/site/Logo";
 import { cn } from "@/lib/utils";
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
 
 const NAV = [
   { href: "/admin", label: "Resumen", icon: LayoutDashboard },
@@ -36,7 +37,9 @@ const NAV = [
   { href: "/admin/contenido", label: "Contenido", icon: Megaphone },
   { href: "/admin/margenes", label: "Margen y precios", icon: Percent },
   { href: "/admin/ventas", label: "Ventas", icon: Receipt },
-  { href: "/admin/plan-canje", label: "Plan Canje", icon: RefreshCcw },
+  ...(PLAN_CANJE_ACTIVO
+    ? [{ href: "/admin/plan-canje", label: "Plan Canje", icon: RefreshCcw }]
+    : []),
   { href: "/admin/proveedores", label: "Proveedores", icon: Truck },
   { href: "/admin/reparaciones", label: "Reparaciones", icon: Wrench },
   { href: "/admin/configuracion", label: "Configuración", icon: Settings },

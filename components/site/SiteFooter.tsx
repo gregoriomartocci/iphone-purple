@@ -4,6 +4,7 @@ import { InstagramIcon, TikTokIcon, WhatsAppIcon } from "./BrandIcons";
 import { Logo } from "./Logo";
 import { waLink, GENERAL_MESSAGE } from "@/lib/whatsapp";
 import type { StoreSettings } from "@/types";
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
 
 const COLUMNS = [
   {
@@ -17,7 +18,7 @@ const COLUMNS = [
   {
     title: "Servicios",
     links: [
-      { href: "/plan-canje", label: "Plan Canje" },
+      ...(PLAN_CANJE_ACTIVO ? [{ href: "/plan-canje", label: "Plan Canje" }] : []),
       { href: "/reparaciones", label: "Reparaciones" },
     ],
   },
@@ -42,7 +43,9 @@ export function SiteFooter({ settings }: { settings: StoreSettings }) {
               <Logo className="h-9" />
             </Link>
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-white/60">
-              Equipos Apple con garantía escrita, Plan Canje y servicio técnico propio.
+              {PLAN_CANJE_ACTIVO
+                ? "Equipos Apple con garantía escrita, Plan Canje y servicio técnico propio."
+                : "Equipos Apple con garantía escrita y servicio técnico propio."}{" "}
               Atendemos en La Plata y enviamos a todo el país.
             </p>
 

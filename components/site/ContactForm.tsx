@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { WhatsAppLink } from "./WhatsAppLink";
 import { cn } from "@/lib/utils";
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
 
 const TOPICS = [
   "Comprar un equipo",
-  "Plan Canje",
+  ...(PLAN_CANJE_ACTIVO ? ["Plan Canje"] : []),
   "Una reparación",
   "Estado de mi pedido",
   "Otra cosa",

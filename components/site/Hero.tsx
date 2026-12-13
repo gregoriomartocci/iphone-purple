@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { HeroFondo } from "./HeroFondo";
 import { versionado } from "@/lib/assets";
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
 
 /**
  * Hero con fotos de fondo que se van pasando.
@@ -67,7 +68,9 @@ export function Hero() {
           style={{ "--delay": "160ms" } as React.CSSProperties}
           className="rise-in mt-7 max-w-lg text-lg leading-relaxed text-white/70"
         >
-          Mirá el stock real, cotizá tu equipo usado en dos minutos y escribinos.
+          {PLAN_CANJE_ACTIVO
+            ? "Mirá el stock real, cotizá tu equipo usado en dos minutos y escribinos."
+            : "Mirá el stock real y escribinos."}
         </p>
 
         <div
@@ -81,12 +84,14 @@ export function Hero() {
             Ver catálogo
             <ArrowRight className="size-4" />
           </Link>
-          <Link
-            href="/plan-canje"
-            className="inline-flex h-13 items-center justify-center rounded-full border border-white/25 bg-white/5 px-8 text-[15px] font-medium text-white backdrop-blur-sm transition-colors duration-200 hover:border-white/50 hover:bg-white/10"
-          >
-            Cotizar mi equipo
-          </Link>
+          {PLAN_CANJE_ACTIVO && (
+            <Link
+              href="/plan-canje"
+              className="inline-flex h-13 items-center justify-center rounded-full border border-white/25 bg-white/5 px-8 text-[15px] font-medium text-white backdrop-blur-sm transition-colors duration-200 hover:border-white/50 hover:bg-white/10"
+            >
+              Cotizar mi equipo
+            </Link>
+          )}
         </div>
       </div>
 
