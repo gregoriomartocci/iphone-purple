@@ -1,5 +1,6 @@
 import { type MetadataRoute } from "next";
 import { getPosts, getProducts } from "@/lib/data";
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://iphonepurple.com.ar";
 
@@ -14,12 +15,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "hourly",
       priority: 0.9,
     },
-    {
-      url: `${BASE_URL}/plan-canje`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
+    ...(PLAN_CANJE_ACTIVO
+      ? [
+          {
+            url: `${BASE_URL}/plan-canje`,
+            lastModified: new Date(),
+            changeFrequency: "weekly" as const,
+            priority: 0.8,
+          },
+        ]
+      : []),
     {
       url: `${BASE_URL}/reparaciones`,
       lastModified: new Date(),

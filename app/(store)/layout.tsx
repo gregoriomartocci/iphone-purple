@@ -2,6 +2,7 @@ import { AvisoCatalogoDemo } from "@/components/site/AvisoCatalogoDemo";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { getSettings } from "@/lib/data";
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://iphonepurple.com.ar";
 
@@ -29,8 +30,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
     "@type": "ElectronicsStore",
     "@id": `${SITE_URL}/#tienda`,
     name: "iPhone Purple",
-    description:
-      "Venta de iPhone, iPad, Mac, Apple Watch y celulares en La Plata, con garantía escrita, Plan Canje y servicio técnico propio.",
+    description: `Venta de iPhone, iPad, Mac, Apple Watch y celulares en La Plata, con garantía escrita${PLAN_CANJE_ACTIVO ? ", Plan Canje" : ""} y servicio técnico propio.`,
     url: SITE_URL,
     telephone: `+${settings.whatsappNumber}`,
     email: settings.email,
@@ -71,7 +71,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       "AirPods",
       "Celulares Xiaomi y Motorola",
       "Consolas",
-      "Plan Canje",
+      ...(PLAN_CANJE_ACTIVO ? ["Plan Canje"] : []),
       "Reparación de celulares",
     ].map((nombre) => ({
       "@type": "Offer",

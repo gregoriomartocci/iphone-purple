@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { TradeInQuoter } from "@/components/site/TradeInQuoter";
 import { PageHero, PAGE_PHOTOS } from "@/components/site/PageHero";
 import { getProducts, getSettings, getTradeInPrices } from "@/lib/data";
 import { GRADE_MULTIPLIER, leadVariant, descriptorVisible } from "@/lib/catalog";
+import { PLAN_CANJE_ACTIVO } from "@/lib/funciones";
 
 export const metadata: Metadata = {
   title: "Plan Canje: entregá tu iPhone usado",
@@ -29,6 +31,9 @@ const STEPS = [
 ];
 
 export default async function TradeInPage() {
+  // Apagado por ahora: los enlaces viejos o guardados vuelven a la portada.
+  if (!PLAN_CANJE_ACTIVO) redirect("/");
+
   const [prices, settings, products] = await Promise.all([
     getTradeInPrices(),
     getSettings(),
