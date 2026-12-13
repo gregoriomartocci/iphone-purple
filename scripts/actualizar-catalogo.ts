@@ -53,7 +53,9 @@ async function main() {
     "",
   ];
 
-  const plan = await armarPlan(2);
+  // Tres días, como la ventana del lector: el lunes tiene que alcanzar las
+  // listas del viernes a la tarde, que dos días dejaban afuera.
+  const plan = await armarPlan(3);
   if (!plan.ok) {
     lineas.push(`Sin cambios: ${plan.error}`);
     return { lineas, titulo: "Catálogo sin cambios", resumen: plan.error };
@@ -191,6 +193,31 @@ async function completarContactos(): Promise<string[]> {
   return nuevos;
 }
 
+/**
+ * Deja asentada la corrida en la base, para que el panel muestre cuándo fue
+ * la última y cómo salió, también desde el sitio publicado, que no ve los
+ * informes de esta Mac. Si falla, la corrida no se da por fallida: el
+ * catálogo ya quedó actualizado.
+ */
+async function registrarCorrida(c: { ok: boolean; titulo: string; resumen: string }) {
+  if (soloPlan) return;
+  try {
+    const { createAdminClient } = await import("../lib/supabase/server");
+    await createAdminClient()
+      .from("store_settings")
+      .upsert(
+        {
+          key: "ultimaActualizacion",
+          value: { fecha: new Date().toISOString(), ...c },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "key" }
+      );
+  } catch (err) {
+    console.error("No se pudo registrar la corrida:", err);
+  }
+}
+
 main()
   .then(async (r) => {
     const nuevos = await completarContactos().catch(() => []);
@@ -207,16 +234,22 @@ main()
     }
     return r;
   })
-  .then(({ lineas, titulo, resumen }) => {
+  .then(async ({ lineas, titulo, resumen }) => {
+    await registrarCorrida({ ok: true, titulo, resumen });
     const dir = path.join(RAIZ, "informes-actualizacion");
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, `${sello}.txt`), lineas.join("\n") + "\n");
     console.log(lineas.join("\n"));
     avisar(titulo, resumen);
   })
-  .catch((e) => {
+  .catch(async (e) => {
     const texto = e instanceof Error ? e.message : String(e);
     console.error("La actualización falló:", texto);
+    await registrarCorrida({
+      ok: false,
+      titulo: "La actualización falló",
+      resumen: texto.slice(0, 300),
+    });
     avisar("La actualización del catálogo falló", texto.slice(0, 120));
     process.exit(1);
   });
