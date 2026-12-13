@@ -2,12 +2,18 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Loader2, PackageX, Sparkles, Upload } from "lucide-react";
 import {
-  planificarDesdeWhatsappAction,
-  publicarPlanAction,
-  type PlanParaRevisar,
-} from "@/app/admin/whatsapp/acciones";
+  AlertTriangle,
+  CheckCircle2,
+  CircleAlert,
+  Loader2,
+  PackageX,
+  Sparkles,
+  Upload,
+  XCircle,
+} from "lucide-react";
+import { publicarPlanAction, type PlanParaRevisar } from "@/app/admin/whatsapp/acciones";
+import type { Progreso } from "@/lib/whatsapp/actualizar";
 import { formatARS } from "@/utils/format";
 import type { Coincidencia } from "@/lib/whatsapp/plan";
 
@@ -25,15 +31,82 @@ function textoCoincidencia(c: Coincidencia): string {
   return `Actualiza: antes ${formatARS(c.precioActual)}`;
 }
 
+type Resultado = { ok: true; data: PlanParaRevisar } | { ok: false; error: string };
+
+type Linea = { tipo: "progreso" } & Progreso;
+type Fin = { tipo: "fin"; resultado: Resultado };
+
+/**
+ * Pide el plan a la ruta que lo va contando y entrega cada paso apenas llega.
+ *
+ * La respuesta es una línea de JSON por paso; se corta por saltos de línea y
+ * lo que queda a medio llegar espera al próximo pedazo.
+ */
+async function pedirPlan(alAvanzar: (p: Progreso) => void): Promise<Resultado> {
+  const res = await fetch("/admin/whatsapp/plan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ dias: 3 }),
+  });
+  if (!res.ok || !res.body) {
+    return { ok: false, error: `El panel respondió ${res.status}.` };
+  }
+
+  const lector = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let resto = "";
+  let resultado: Resultado | null = null;
+  for (;;) {
+    const { value, done } = await lector.read();
+    if (done) break;
+    resto += value;
+    const lineas = resto.split("\n");
+    resto = lineas.pop() ?? "";
+    for (const texto of lineas) {
+      if (!texto.trim()) continue;
+      const dato = JSON.parse(texto) as Linea | Fin;
+      if (dato.tipo === "progreso") alAvanzar(dato);
+      else resultado = dato.resultado;
+    }
+  }
+  return resultado ?? { ok: false, error: "Se cortó la conexión antes de terminar." };
+}
+
+const ICONO_PASO = {
+  trabajando: <Loader2 className="size-3.5 shrink-0 animate-spin text-white/60" />,
+  ok: <CheckCircle2 className="size-3.5 shrink-0 text-emerald-400/80" />,
+  aviso: <CircleAlert className="size-3.5 shrink-0 text-amber-300/80" />,
+  error: <XCircle className="size-3.5 shrink-0 text-red-400/80" />,
+};
+
 export function PlanWhatsapp({ hayProveedores }: { hayProveedores: boolean }) {
   const [plan, setPlan] = useState<PlanParaRevisar | null>(null);
   const [armando, setArmando] = useState(false);
   const [publicando, setPublicando] = useState(false);
+  const [pasos, setPasos] = useState<Progreso[]>([]);
+
+  const porcentaje = pasos.at(-1)?.porcentaje ?? 0;
 
   async function armar() {
     setArmando(true);
     setPlan(null);
-    const r = await planificarDesdeWhatsappAction();
+    setPasos([]);
+    /*
+     * Un "trabajando" se reemplaza por el paso que lo cierra (el ok, el aviso
+     * o el error de esa misma etapa), así la lista queda con una línea por
+     * etapa y no con el spinner viejo arriba del resultado.
+     */
+    const r = await pedirPlan((p) =>
+      setPasos((antes) => {
+        const ultimo = antes.at(-1);
+        if (ultimo?.estado === "trabajando" && p.estado !== "trabajando") {
+          return [...antes.slice(0, -1), p];
+        }
+        return [...antes, p];
+      })
+    ).catch((err: unknown): Resultado => ({
+      ok: false,
+      error: err instanceof Error ? err.message : "No se pudo armar el plan.",
+    }));
     setArmando(false);
     if (!r.ok) {
       toast.error(r.error);
@@ -94,6 +167,36 @@ export function PlanWhatsapp({ hayProveedores }: { hayProveedores: boolean }) {
           {armando ? "Interpretando…" : "Armar el plan"}
         </button>
       </div>
+
+      {pasos.length > 0 && (
+        <div className="mt-5 space-y-3">
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={porcentaje}
+            aria-label="Avance del plan"
+            className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]"
+          >
+            <div
+              className="bg-primary h-full rounded-full transition-[width] duration-500 ease-out"
+              style={{ width: `${porcentaje}%` }}
+            />
+          </div>
+          <ol aria-live="polite" className="space-y-1.5 text-sm">
+            {pasos.map((p, i) => (
+              <li key={i} className="flex items-start gap-2">
+                <span className="mt-[3px]">{ICONO_PASO[p.estado]}</span>
+                <span
+                  className={p.estado === "trabajando" ? "text-white" : "text-white/55"}
+                >
+                  {p.texto}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
       {!hayProveedores && (
         <p className="mt-4 text-sm text-amber-200/80">
