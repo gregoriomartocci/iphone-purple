@@ -6,10 +6,18 @@ import { PlanWhatsapp } from "@/components/admin/PlanWhatsapp";
 import { VincularWhatsapp } from "@/components/admin/VincularWhatsapp";
 import { PrenderLector } from "@/components/admin/PrenderLector";
 import { EstadoConexion } from "@/components/admin/EstadoConexion";
-import { autoresDetectados, telefonoComparable } from "@/lib/whatsapp/sincronizar";
+import { EstadoCatalogo } from "@/components/admin/EstadoCatalogo";
+import {
+  autoresDetectados,
+  telefonoComparable,
+  type ChatWhatsapp,
+} from "@/lib/whatsapp/sincronizar";
 import { pedirMensajes, pedirSalud, servidorConfigurado } from "@/lib/whatsapp/servidor";
-import { getSuppliers } from "@/lib/data/admin";
+import { listasParaImportar } from "@/lib/whatsapp/plan";
+import { estadoDelCatalogo } from "@/lib/whatsapp/estado";
+import { getSuppliers, getUltimasPublicaciones } from "@/lib/data/admin";
 import { getSettings, isSupabaseConfigured } from "@/lib/data";
+import type { StoreSettings, Supplier } from "@/types";
 
 export const metadata: Metadata = { title: "WhatsApp" };
 
@@ -35,6 +43,43 @@ function Aviso({
   );
 }
 
+/** La hora del pedido. Va en una función para que el render no lea el reloj. */
+function ahoraISO(): string {
+  return new Date().toISOString();
+}
+
+/**
+ * El semáforo del catálogo con lo que se sepa en cada caso: sin lector
+ * (`lector: null`) solo se compara contra lo publicado y la última corrida.
+ */
+async function semaforo(
+  proveedores: Supplier[],
+  settings: StoreSettings,
+  lector: boolean | null,
+  chats: ChatWhatsapp[] = []
+) {
+  if (!isSupabaseConfigured()) return null;
+  const ahora = ahoraISO();
+  const publicadas = await getUltimasPublicaciones();
+  const recibidas = new Map(
+    listasParaImportar(chats, proveedores, () => null).map((l) => [
+      l.proveedor.id,
+      l.mensaje.fecha,
+    ])
+  );
+  const estado = estadoDelCatalogo({
+    ahora: new Date(ahora),
+    lectorVinculado: lector,
+    ultimaCorrida: settings.ultimaActualizacion ?? null,
+    proveedores: proveedores.map((p) => ({
+      nombre: p.name,
+      ultimaLista: recibidas.get(p.id) ?? null,
+      ultimaPublicada: publicadas.get(p.id) ?? null,
+    })),
+  });
+  return <EstadoCatalogo estado={estado} ahora={ahora} />;
+}
+
 export default async function AdminWhatsappPage() {
   const header = (
     <header className="mb-8">
@@ -47,9 +92,11 @@ export default async function AdminWhatsappPage() {
   );
 
   if (!servidorConfigurado()) {
+    const [proveedores, settings] = await Promise.all([getSuppliers(), getSettings()]);
     return (
       <div className="max-w-3xl">
         {header}
+        <div className="mb-5">{await semaforo(proveedores, settings, null)}</div>
         <Aviso
           icono={AlertTriangle}
           titulo="El lector de WhatsApp todavía no está conectado"
@@ -102,6 +149,10 @@ export default async function AdminWhatsappPage() {
             <EstadoConexion salud={salud.datos} />
           </div>
         )}
+
+        <div className="mb-5">
+          {await semaforo(proveedores, settings, faltaVincular ? false : null)}
+        </div>
 
         {faltaVincular ? (
           /* El QR se muestra acá en vez de mandar a nadie a los logs del
@@ -220,6 +271,10 @@ export default async function AdminWhatsappPage() {
   return (
     <div className="max-w-3xl">
       {header}
+
+      <div className="mb-5">
+        {await semaforo(proveedores, settings, true, mensajes.datos.chats)}
+      </div>
 
       {salud.ok && (
         <div className="mb-5">
