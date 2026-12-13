@@ -351,6 +351,16 @@ export interface Sale {
 }
 
 export interface StoreSettings {
+  /**
+   * La última corrida de la actualización automática del catálogo, como la
+   * deja `scripts/actualizar-catalogo.ts`. Falta hasta la primera corrida.
+   */
+  ultimaActualizacion?: {
+    fecha: string;
+    ok: boolean;
+    titulo: string;
+    resumen: string;
+  } | null;
   /** Cotización del dólar usada para pasar precios USD a ARS. */
   dollarRate: number;
   /**

@@ -36,6 +36,31 @@ import {
  * listas vacías para todo lo que sí necesita persistencia.
  */
 
+/**
+ * Cuándo se publicó la última lista de cada proveedor (id → fecha ISO).
+ *
+ * Solo cuentan las aprobadas: un borrador no llegó al catálogo.
+ */
+export async function getUltimasPublicaciones(): Promise<Map<string, string>> {
+  const ultimas = new Map<string, string>();
+  if (!isSupabaseConfigured()) return ultimas;
+  try {
+    const { data, error } = await createAdminClient()
+      .from("supplier_imports")
+      .select("supplier_id, created_at")
+      .eq("status", "approved")
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    for (const fila of data ?? []) {
+      const id = fila.supplier_id as string | null;
+      if (id && !ultimas.has(id)) ultimas.set(id, fila.created_at as string);
+    }
+  } catch (err) {
+    console.error("[admin] últimas publicaciones:", err);
+  }
+  return ultimas;
+}
+
 export async function getSuppliers(): Promise<Supplier[]> {
   if (!isSupabaseConfigured()) return SEED_SUPPLIERS;
 
