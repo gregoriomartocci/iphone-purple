@@ -2176,6 +2176,38 @@ export const FOTOS_PRODUCTO: Record<string, CreditoFoto[]> = {
       colores: [],
     },
   ],
+  "asus-vivobook-x1652da-r5": [
+    {
+      url: "/productos/asus-vivobook-x1652da-r5/1.jpg?v=cac5729c",
+      autor: null,
+      licencia: null,
+      origen: null,
+      recorte: "foto",
+      fondo: null,
+      video: false,
+      colores: [],
+    },
+    {
+      url: "/productos/asus-vivobook-x1652da-r5/2.jpg?v=597ecfd9",
+      autor: null,
+      licencia: null,
+      origen: null,
+      recorte: "foto",
+      fondo: null,
+      video: false,
+      colores: [],
+    },
+    {
+      url: "/productos/asus-vivobook-x1652da-r5/3.jpg?v=5deb398d",
+      autor: null,
+      licencia: null,
+      origen: null,
+      recorte: "foto",
+      fondo: null,
+      video: false,
+      colores: [],
+    },
+  ],
   "asus-x1404va": [
     {
       url: "/productos/asus-x1404va/1.jpg?v=20a7faf2",
