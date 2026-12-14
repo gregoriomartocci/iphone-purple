@@ -12,6 +12,9 @@
  * Uso:
  *   npm run catalogo:actualizar            arma y publica
  *   npm run catalogo:actualizar -- --plan  solo arma el plan y lo muestra
+ *   npm run catalogo:actualizar -- --si-falta
+ *       corre solo si se perdió la última corrida programada (lun-sáb 10:30);
+ *       es lo que lanza launchd al prender la Mac
  *
  * Lo corre todos los días launchd (ver docs/actualizacion-diaria.md).
  */
@@ -32,6 +35,7 @@ for (const linea of (existsSync(envLocal) ? readFileSync(envLocal, "utf8") : "")
 }
 
 const soloPlan = process.argv.includes("--plan");
+const siFalta = process.argv.includes("--si-falta");
 const ahora = new Date();
 const sello = ahora.toISOString().slice(0, 16).replace(/[:T]/g, "-");
 
@@ -218,7 +222,61 @@ async function registrarCorrida(c: { ok: boolean; titulo: string; resumen: strin
   }
 }
 
-main()
+/**
+ * Si la Mac estaba apagada a las 10:30, launchd no recupera la corrida: solo
+ * la recupera si la Mac estaba dormida. Por eso al prender (RunAtLoad) se
+ * corre con --si-falta, que mira en la base cuándo fue la última corrida que
+ * salió bien y solo sigue si es anterior a la que tocaba.
+ */
+async function hayQueCorrer(): Promise<boolean> {
+  const { corridaAnterior } = await import("../lib/whatsapp/estado");
+  const { createAdminClient } = await import("../lib/supabase/server");
+  const { data } = await createAdminClient()
+    .from("store_settings")
+    .select("value")
+    .eq("key", "ultimaActualizacion")
+    .maybeSingle();
+  const ultima = data?.value as { fecha?: string; ok?: boolean } | undefined;
+  const debida = corridaAnterior(new Date());
+  if (ultima?.ok && ultima.fecha && Date.parse(ultima.fecha) >= debida.getTime()) {
+    console.log(
+      `La corrida de ${debida.toLocaleString("es-AR")} ya se hizo; nada que recuperar.`
+    );
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Recién prendida, la Mac tarda en tener internet y el lector en reconectarse
+ * con WhatsApp y bajar los mensajes. Se espera a que diga que está vinculado,
+ * hasta diez minutos, y un minuto más para que termine de sincronizar.
+ */
+async function esperarLector() {
+  const { pedirSalud } = await import("../lib/whatsapp/servidor");
+  const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 40; i++) {
+    const salud = await pedirSalud().catch(() => null);
+    if (salud?.ok && salud.datos.vinculado) {
+      await espera(60_000);
+      return;
+    }
+    await espera(15_000);
+  }
+  throw new Error(
+    "El lector de WhatsApp no se conectó en 10 minutos después de prender la Mac."
+  );
+}
+
+async function arrancar() {
+  if (siFalta) {
+    if (!(await hayQueCorrer())) process.exit(0);
+    await esperarLector();
+  }
+  return main();
+}
+
+arrancar()
   .then(async (r) => {
     const nuevos = await completarContactos().catch(() => []);
     if (nuevos.length)

@@ -69,7 +69,8 @@ for (const p of (data ?? []) as Fila[]) {
     nuevas.push({ product_id: p.id, url, alt, sort_order: orden++ });
     sumadas++;
   }
-  if (sumadas) completados.push(`${p.name}: ${p.images.length} → ${p.images.length + sumadas}`);
+  if (sumadas)
+    completados.push(`${p.name}: ${p.images.length} → ${p.images.length + sumadas}`);
 }
 
 console.log(`Productos que se completan: ${completados.length} (${nuevas.length} fotos)`);
@@ -81,8 +82,12 @@ if (!aplicar) {
   console.log("\nNo se escribió nada. Para cargarlas: npm run fotos:base -- --aplicar");
 } else if (nuevas.length) {
   for (let i = 0; i < nuevas.length; i += 200) {
-    const { error: e } = await base.from("product_images").insert(nuevas.slice(i, i + 200));
+    const { error: e } = await base
+      .from("product_images")
+      .insert(nuevas.slice(i, i + 200));
     if (e) throw new Error(e.message);
   }
-  console.log(`\nListo: ${nuevas.length} fotos cargadas. La tienda las muestra en 10 minutos.`);
+  console.log(
+    `\nListo: ${nuevas.length} fotos cargadas. La tienda las muestra en 10 minutos.`
+  );
 }
