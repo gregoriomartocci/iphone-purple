@@ -9,6 +9,7 @@ import {
   Truck,
   Wrench,
 } from "lucide-react";
+import { Compartir } from "./Compartir";
 import { ConsultarDisponibilidad } from "./ConsultarDisponibilidad";
 import { Galeria } from "./Galeria";
 import { Precio } from "./Precio";
@@ -335,9 +336,12 @@ export function ProductDetail({
             </span>
           )}
         </div>
-        <h1 className="mt-2 text-3xl leading-tight font-semibold sm:text-4xl">
-          {product.name}
-        </h1>
+        <div className="mt-2 flex items-start justify-between gap-4">
+          <h1 className="text-3xl leading-tight font-semibold sm:text-4xl">
+            {product.name}
+          </h1>
+          <Compartir nombre={product.name} slug={product.slug} />
+        </div>
 
         {selected?.authenticity === "replica" && (
           <p className="mt-4 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3.5 text-sm leading-relaxed text-amber-900">
