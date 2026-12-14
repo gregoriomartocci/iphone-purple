@@ -116,7 +116,19 @@ export function ProductDetail({
       ? selected.batteryHealth
       : null;
 
-  const storages = [...new Set(product.variants.map((v) => v.storage))];
+  /* De menor a mayor (128GB, 256GB, 1TB, 2TB), sin el "—" de una variante
+     cargada sin capacidad cuando hay capacidades de verdad. */
+  const enGb = (s: string) => {
+    const m = s.match(/(\d+(?:[.,]\d+)?)\s*(TB|GB)/i);
+    if (!m) return Number.POSITIVE_INFINITY;
+    return parseFloat(m[1].replace(",", ".")) * (m[2].toUpperCase() === "TB" ? 1024 : 1);
+  };
+  const todasLasCapacidades = [...new Set(product.variants.map((v) => v.storage))];
+  const storages = (
+    todasLasCapacidades.some((s) => enGb(s) !== Number.POSITIVE_INFINITY)
+      ? todasLasCapacidades.filter((s) => enGb(s) !== Number.POSITIVE_INFINITY)
+      : todasLasCapacidades
+  ).sort((a, b) => enGb(a) - enGb(b));
 
   /**
    * Memorias en que se ofrece el equipo, de menor a mayor. En una computadora
@@ -493,25 +505,41 @@ export function ProductDetail({
             <div className="mt-3 flex flex-wrap gap-2">
               {storages.map((storage) => {
                 const active = selected?.storage === storage;
+                /* La capacidad sin stock se sigue mostrando —el equipo existe
+                   así y puede volver a entrar—, pero tachada y sin poder
+                   elegirse, igual que la memoria. */
+                const disponible = product.variants.some(
+                  (v) => v.storage === storage && v.stock > 0
+                );
                 return (
                   <button
                     key={storage}
                     type="button"
+                    disabled={!disponible && !active}
+                    aria-pressed={active}
+                    title={disponible ? undefined : "Sin stock en este momento"}
                     onClick={() => {
                       // Al cambiar capacidad saltamos a la más barata de esa
-                      // capacidad, con la misma memoria si la hay.
+                      // capacidad con stock, con la misma memoria si la hay.
                       const deEsa = product.variants
                         .filter((v) => v.storage === storage)
-                        .sort((a, b) => a.priceArs - b.priceArs);
+                        .sort(
+                          (a, b) =>
+                            Number(b.stock > 0) - Number(a.stock > 0) ||
+                            a.priceArs - b.priceArs
+                        );
                       setSelected(
-                        deEsa.find((v) => v.memoria === selected?.memoria) ?? deEsa[0]
+                        deEsa.find(
+                          (v) => v.memoria === selected?.memoria && v.stock > 0
+                        ) ?? deEsa[0]
                       );
                     }}
                     className={cn(
                       "h-11 rounded-xl border px-5 text-sm font-medium transition-all duration-200",
                       active
                         ? "border-foreground bg-foreground text-background"
-                        : "border-line bg-surface hover:border-foreground/40"
+                        : "border-line bg-surface hover:border-foreground/40",
+                      !disponible && "cursor-not-allowed line-through opacity-45"
                     )}
                   >
                     {storage}
