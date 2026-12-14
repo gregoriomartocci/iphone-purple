@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { getProduct } from "@/lib/data";
 import { descriptorVisible, leadVariant } from "@/lib/catalog";
 import { GRADE_LABELS } from "@/types";
+import { fotoDe } from "@/lib/data/fotos";
 
 /**
  * La vista previa de una ficha cuando se pega el enlace en WhatsApp.
@@ -30,7 +31,14 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     .filter(Boolean)
     .join(" · ");
   const foto = product?.images.find((i) => !/\.(mp4|webm)$/i.test(i.url))?.url;
-  const fotoUrl = foto ? new URL(foto, SITE_URL).toString() : null;
+  // El recuadro toma el fondo medido de la foto: así no se nota dónde termina.
+  const fondo = (foto && fotoDe(foto)?.fondo) || "#f5f5f7";
+  const fotoUrl = foto ? await comoDataUrl(new URL(foto, SITE_URL).toString()) : null;
+  // "Garmin" arriba de "Garmin Lily 2" sobra.
+  const marca =
+    product?.brand && !nombre.toLowerCase().startsWith(product.brand.toLowerCase())
+      ? product.brand
+      : null;
   const tamanoNombre = nombre.length > 42 ? 50 : nombre.length > 26 ? 60 : 72;
 
   return new ImageResponse(
@@ -56,7 +64,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
           alignItems: "center",
           justifyContent: "center",
           borderRadius: 36,
-          background: "#f5f5f7",
+          background: fondo,
         }}
       >
         {fotoUrl ? (
@@ -92,9 +100,9 @@ export default async function Image({ params }: { params: Promise<{ slug: string
           </div>
         </div>
 
-        {product?.brand && (
+        {marca && (
           <div style={{ display: "flex", fontSize: 26, opacity: 0.6, marginTop: 44 }}>
-            {product.brand}
+            {marca}
           </div>
         )}
         <div
@@ -103,7 +111,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             fontSize: tamanoNombre,
             fontWeight: 600,
             lineHeight: 1.08,
-            marginTop: 10,
+            marginTop: marca ? 10 : 44,
           }}
         >
           {nombre}
@@ -134,4 +142,22 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     </div>,
     size
   );
+}
+
+/**
+ * La foto, bajada antes y pasada como data URL. Si tarda o falla, la vista
+ * previa sale sin foto en vez de romperse: un enlace sin imagen se comparte
+ * igual, uno que da error no muestra nada.
+ */
+async function comoDataUrl(url: string): Promise<string | null> {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return null;
+    const tipo = r.headers.get("content-type") ?? "image/jpeg";
+    if (!tipo.startsWith("image/")) return null;
+    const datos = Buffer.from(await r.arrayBuffer()).toString("base64");
+    return `data:${tipo};base64,${datos}`;
+  } catch {
+    return null;
+  }
 }
