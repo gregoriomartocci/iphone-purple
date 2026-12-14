@@ -27,6 +27,9 @@ export const metadata: Metadata = {
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
+/** Cuántos equipos se muestran por vez. */
+const POR_TANDA = 36;
+
 /** Un `searchParams` puede traer arrays si el parámetro viene repetido en la URL. */
 function first(value: string | string[] | undefined): string | undefined {
   const v = Array.isArray(value) ? value[0] : value;
@@ -106,6 +109,24 @@ export default async function CatalogPage({
     getProducts(),
   ]);
 
+  /*
+   * De a tandas. Con todo el catálogo de una vez (casi 300 equipos y 800
+   * fotos) el navegador de WhatsApp en iPhone se quedaba sin memoria y
+   * mostraba "Ocurrió un problema varias veces". Se arma en el servidor y
+   * "Mostrar más" es un enlace: la página pesa poco y funciona sin JavaScript.
+   */
+  const pedidos = Number(first(params.ver));
+  const visibles = Math.min(
+    products.length,
+    Number.isInteger(pedidos) && pedidos > POR_TANDA ? pedidos : POR_TANDA
+  );
+  const masParams = new URLSearchParams();
+  for (const [clave, valor] of Object.entries(params)) {
+    const v = first(valor);
+    if (v && clave !== "ver") masParams.set(clave, v);
+  }
+  masParams.set("ver", String(visibles + POR_TANDA));
+
   return (
     <>
       <PageHero
@@ -144,7 +165,7 @@ export default async function CatalogPage({
               // ancho completo la foto respira y se lee todo de un vistazo.
               // Cuatro por fila como techo: con cinco vuelven a angostarse.
               <div className="mt-6 grid grid-cols-1 gap-4 sm:mt-8 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
-                {products.map((product, i) => (
+                {products.slice(0, visibles).map((product, i) => (
                   <ProductCard
                     key={product.id}
                     product={product}
@@ -154,7 +175,24 @@ export default async function CatalogPage({
                   />
                 ))}
               </div>
-            ) : (
+            ) : null}
+
+            {products.length > visibles && (
+              <div className="mt-10 flex flex-col items-center gap-3">
+                <p className="text-muted-foreground text-sm">
+                  Viendo {visibles} de {products.length} equipos
+                </p>
+                <Link
+                  href={`/catalogo?${masParams.toString()}`}
+                  scroll={false}
+                  className="bg-ink hover:bg-ink/85 inline-flex h-12 items-center justify-center rounded-full px-8 text-[15px] font-medium text-white transition-colors"
+                >
+                  Mostrar más equipos
+                </Link>
+              </div>
+            )}
+
+            {products.length === 0 && (
               <div className="border-line bg-surface mt-8 overflow-hidden rounded-2xl border shadow-sm">
                 <div className="bg-elevated flex flex-col items-center px-6 py-14 text-center">
                   <span className="border-line text-foreground flex size-14 items-center justify-center rounded-2xl border bg-white">
