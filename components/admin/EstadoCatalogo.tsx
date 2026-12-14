@@ -1,5 +1,6 @@
 import { CheckCircle2, CircleAlert, XCircle } from "lucide-react";
 import type { EstadoCatalogo as Estado, EstadoProveedor } from "@/lib/whatsapp/estado";
+import { INTERVALO_CORRIDA_MIN } from "@/lib/whatsapp/estado";
 import { cn } from "@/lib/utils";
 
 /**
@@ -106,7 +107,9 @@ export function EstadoCatalogo({ estado, ahora }: { estado: Estado; ahora: strin
           <dt className="text-white/45">Próxima corrida</dt>
           <dd className="mt-0.5 text-white">
             {fecha(estado.proximaCorrida)}
-            <span className="block text-xs text-white/45">Lunes a sábado, 10:30</span>
+            <span className="block text-xs text-white/45">
+              Cada {INTERVALO_CORRIDA_MIN} minutos, con la Mac prendida
+            </span>
           </dd>
         </div>
       </dl>
