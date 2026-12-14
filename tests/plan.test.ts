@@ -330,6 +330,7 @@ describe("planificarPublicacion", () => {
     expect(planificarPublicacion([], DOLAR)).toEqual({
       publicar: [],
       frenadas: [],
+      apartados: [],
       sinStock: [],
     });
   });
@@ -421,5 +422,100 @@ describe("listasAceptadas", () => {
     );
 
     expect(r.map((i) => i.proveedor.id)).toEqual(["buena"]);
+  });
+});
+
+describe("costo imposible", () => {
+  it("aparta la notebook a USD 27 y publica el resto de la lista", () => {
+    const plan = planificarPublicacion(
+      [
+        {
+          proveedor: proveedor(),
+          filas: [
+            fila(),
+            fila({
+              model: "MacBook Air 15 M5",
+              storage: "512GB",
+              category: "notebook",
+              cost: 27,
+            }),
+          ],
+          filasAnteriores: [],
+        },
+      ],
+      DOLAR
+    );
+    expect(plan.publicar.map((p) => p.fila.model)).toEqual(["iPhone 15 Pro"]);
+    expect(plan.apartados).toHaveLength(1);
+    expect(plan.apartados[0].motivo).toContain("USD 27");
+    expect(plan.frenadas).toHaveLength(0);
+  });
+
+  it("no deja que el costo imposible le gane al de otro proveedor", () => {
+    const mac = {
+      model: "MacBook Air 15 M5",
+      storage: "512GB",
+      category: "notebook" as const,
+    };
+    const plan = planificarPublicacion(
+      [
+        {
+          proveedor: proveedor(),
+          filas: [fila({ ...mac, cost: 27 })],
+          filasAnteriores: [],
+        },
+        {
+          proveedor: proveedor({ id: "prov-2", name: "Otro" }),
+          filas: [fila({ ...mac, cost: 1500 })],
+          filasAnteriores: [],
+        },
+      ],
+      DOLAR
+    );
+    expect(plan.publicar).toHaveLength(1);
+    expect(plan.publicar[0].costoUsd).toBe(1500);
+  });
+
+  it("no pone en cero el equipo apartado que ya estaba", () => {
+    const mac = {
+      model: "MacBook Air 15 M5",
+      storage: "512GB",
+      category: "notebook" as const,
+    };
+    const plan = planificarPublicacion(
+      [
+        {
+          proveedor: proveedor(),
+          filas: [fila(), fila({ ...mac, cost: 27 })],
+          filasAnteriores: [fila(), fila({ ...mac, cost: 1400 })],
+        },
+      ],
+      DOLAR
+    );
+    expect(plan.sinStock).toHaveLength(0);
+  });
+
+  it("deja pasar accesorios baratos y réplicas", () => {
+    const plan = planificarPublicacion(
+      [
+        {
+          proveedor: proveedor(),
+          filas: [
+            fila({ model: "Cable USB-C", storage: "", category: "accesorio", cost: 8 }),
+            fila({
+              model: "AirPods Max",
+              storage: "",
+              category: "audio",
+              authenticity: "replica",
+              cost: 20,
+            }),
+          ],
+          filasAnteriores: [],
+        },
+      ],
+      DOLAR
+    );
+    expect(plan.apartados).toHaveLength(0);
+    expect(plan.publicar).toHaveLength(2);
   });
 });

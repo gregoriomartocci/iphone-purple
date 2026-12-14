@@ -1,4 +1,4 @@
-import type { ParsedRow, Supplier } from "@/types";
+import type { Category, ParsedRow, Supplier } from "@/types";
 import { slugify } from "@/utils/format";
 
 /**
@@ -476,6 +476,34 @@ export function revisarAntesDePublicar(
   }
 
   return avisos;
+}
+
+/**
+ * El costo mínimo creíble de un equipo original, en dólares, por categoría.
+ *
+ * El control de saltos compara cada equipo con el precio anterior del mismo
+ * proveedor, así que un equipo que el proveedor ofrece por primera vez pasa
+ * sin comparar contra nada. Así entró una MacBook Air 15" M5 a USD 27 (el
+ * precio de un cargador que el intérprete pegó al renglón de al lado) y se
+ * publicó a $60.000. Estos pisos no dependen del historial: ninguna notebook,
+ * celular o tablet original se consigue por debajo, ni usada.
+ *
+ * Las categorías con productos baratos de verdad (accesorios, audio, hogar)
+ * no tienen piso: un cable de USD 8 es un cable de USD 8.
+ */
+export const COSTO_MINIMO_USD: Partial<Record<Category, number>> = {
+  notebook: 120,
+  tablet: 70,
+  celular: 40,
+  consola: 80,
+};
+
+/** Por qué no se cree el costo de una fila; null si es creíble. */
+export function costoImposible(fila: ParsedRow): string | null {
+  if (fila.authenticity !== "original" || fila.currency !== "USD") return null;
+  const piso = COSTO_MINIMO_USD[fila.category];
+  if (!piso || fila.cost >= piso) return null;
+  return `${fila.model} ${fila.storage} a USD ${fila.cost}: ningún equipo de "${fila.category}" original cuesta menos de USD ${piso}. No se publicó; revisar la lista.`;
 }
 
 /**

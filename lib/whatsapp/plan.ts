@@ -11,6 +11,7 @@ import {
   type ChatWhatsapp,
   type MensajeWhatsapp,
   type Revision,
+  costoImposible,
 } from "./sincronizar";
 
 /**
@@ -120,9 +121,17 @@ export interface ListaFrenada {
   revisiones: Revision[];
 }
 
+/** Un equipo que no se publica porque su costo no es creíble. El resto de la lista sí. */
+export interface EquipoApartado {
+  proveedor: Supplier;
+  fila: ParsedRow;
+  motivo: string;
+}
+
 export interface Plan {
   publicar: EquipoAPublicar[];
   frenadas: ListaFrenada[];
+  apartados: EquipoApartado[];
   /** Claves de equipo que hay que poner en stock cero. Nunca se borran. */
   sinStock: string[];
 }
@@ -147,6 +156,7 @@ export function planificarPublicacion(
   cotizacionDolar: number
 ): Plan {
   const frenadas: ListaFrenada[] = [];
+  const apartados: EquipoApartado[] = [];
   const candidatas: {
     fila: ParsedRow;
     proveedor: Supplier;
@@ -177,6 +187,18 @@ export function planificarPublicacion(
         fila.currency === "USD"
           ? fila
           : { ...fila, cost: fila.cost / cotizacionDolar, currency: "USD" };
+
+      /*
+       * Un costo imposible se aparta antes de competir: si compitiera,
+       * ganaría justamente por estar mal. Se aparta el equipo y no la lista,
+       * porque no hay precio anterior con el que decir que la lista entera es
+       * otra cosa: es un renglón mal leído.
+       */
+      const motivo = costoImposible(comparable);
+      if (motivo) {
+        apartados.push({ proveedor, fila, motivo });
+        continue;
+      }
 
       candidatas.push({ fila, proveedor, comparable });
     }
@@ -209,12 +231,14 @@ export function planificarPublicacion(
     (i) => i.filasAnteriores
   );
 
+  /* Un equipo apartado sigue en la lista del proveedor: no se lo pone en cero
+     por no haberlo publicado. Queda con el precio que ya tenía. */
   const sinStock = equiposSinStock(
-    publicar.map((p) => p.fila),
+    [...publicar.map((p) => p.fila), ...apartados.map((a) => a.fila)],
     anteriores
   );
 
-  return { publicar, frenadas, sinStock };
+  return { publicar, frenadas, apartados, sinStock };
 }
 
 /**

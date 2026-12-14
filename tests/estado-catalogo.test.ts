@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  corridaAnterior,
-  estadoDelCatalogo,
-  proximaCorrida,
-} from "@/lib/whatsapp/estado";
+import { estadoDelCatalogo, proximaCorrida } from "@/lib/whatsapp/estado";
 
 // Domingo 13/12/2026 18:00 en Argentina (21:00 UTC).
 const DOMINGO = new Date("2026-12-13T21:00:00Z");
@@ -17,17 +13,21 @@ const corridaOk = (fecha: string) => ({
   resumen: "10 equipos al día",
 });
 
-describe("horario de la corrida automática", () => {
-  it("el domingo, la próxima es el lunes 10:30", () => {
-    expect(proximaCorrida(DOMINGO).toISOString()).toBe("2026-12-14T13:30:00.000Z");
+describe("corrida automática cada 30 minutos", () => {
+  it("la próxima es media hora después de la última", () => {
+    expect(proximaCorrida(DOMINGO, "2026-12-13T20:45:00Z").toISOString()).toBe(
+      "2026-12-13T21:15:00.000Z"
+    );
   });
 
-  it("el domingo, la anterior fue el sábado 10:30", () => {
-    expect(corridaAnterior(DOMINGO).toISOString()).toBe("2026-12-12T13:30:00.000Z");
+  it("si ya se pasó, la próxima es ahora", () => {
+    expect(proximaCorrida(LUNES_MEDIODIA, "2026-12-13T20:45:00Z").toISOString()).toBe(
+      LUNES_MEDIODIA.toISOString()
+    );
   });
 
-  it("el lunes después de las 10:30, la próxima es el martes", () => {
-    expect(proximaCorrida(LUNES_MEDIODIA).toISOString()).toBe("2026-12-15T13:30:00.000Z");
+  it("sin registro, la próxima es ahora", () => {
+    expect(proximaCorrida(DOMINGO).toISOString()).toBe(DOMINGO.toISOString());
   });
 });
 
@@ -35,7 +35,7 @@ describe("estadoDelCatalogo", () => {
   const base = {
     ahora: DOMINGO,
     lectorVinculado: true,
-    ultimaCorrida: corridaOk("2026-12-12T13:31:00Z"),
+    ultimaCorrida: corridaOk("2026-12-13T20:45:00Z"),
   };
 
   it("verde cuando cada proveedor está publicado con su última lista", () => {
@@ -79,14 +79,14 @@ describe("estadoDelCatalogo", () => {
     expect(e.nivel).toBe("rojo");
   });
 
-  it("rojo cuando la corrida que tocaba no quedó registrada", () => {
+  it("rojo cuando hace más de hora y media que no corre", () => {
     const e = estadoDelCatalogo({
       ...base,
-      ultimaCorrida: corridaOk("2026-12-07T13:30:00Z"),
+      ultimaCorrida: corridaOk("2026-12-13T19:20:00Z"),
       proveedores: [],
     });
     expect(e.nivel).toBe("rojo");
-    expect(e.titulo).toBe("La actualización automática no corrió");
+    expect(e.titulo).toBe("La actualización automática no está corriendo");
   });
 
   it("sin ningún registro de corridas no acusa una corrida perdida", () => {

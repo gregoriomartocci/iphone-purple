@@ -74,7 +74,17 @@ export interface Progreso {
 /** Lee los mensajes del lector, interpreta las listas nuevas y arma el plan. No escribe. */
 export async function armarPlan(
   dias = 3,
-  avisar: (p: Progreso) => void = () => {}
+  avisar: (p: Progreso) => void = () => {},
+  opciones: {
+    /**
+     * Minutos sin mensajes nuevos de un proveedor antes de tomar su lista.
+     * Hay proveedores que la mandan en veinte mensajes a lo largo de un cuarto
+     * de hora; una corrida en el medio tomaría la mitad y pondría en cero el
+     * resto. La corrida automática espera; el botón del panel no, porque
+     * quien lo aprieta está mirando.
+     */
+    silencioMin?: number;
+  } = {}
 ): Promise<Resultado<PlanParaRevisar>> {
   avisar({
     texto: `Leyendo los mensajes de los últimos ${dias} días del lector…`,
@@ -121,11 +131,20 @@ export async function armarPlan(
       });
     }
 
-    const listas = listasParaImportar(
+    const todas = listasParaImportar(
       mensajes.datos.chats,
       proveedores,
       (id) => ultima.get(id)?.fecha ?? null
     );
+    const desde = Date.now() - (opciones.silencioMin ?? 0) * 60_000;
+    const listas = todas.filter((l) => Date.parse(l.mensaje.fecha) <= desde);
+    for (const l of todas.filter((x) => !listas.includes(x))) {
+      avisar({
+        texto: `${l.proveedor.name} está mandando su lista: entra en la próxima corrida, cuando termine.`,
+        porcentaje: 8,
+        estado: "aviso",
+      });
+    }
 
     if (listas.length === 0) {
       avisar({
@@ -136,7 +155,9 @@ export async function armarPlan(
       return {
         ok: false,
         error:
-          "No hay listas nuevas para interpretar. O ningún proveedor mandó nada, o ya se importó todo lo que mandaron.",
+          todas.length > 0
+            ? `${todas.map((l) => l.proveedor.name).join(", ")} ${todas.length === 1 ? "está" : "están"} mandando su lista; entra en la próxima corrida.`
+            : "No hay listas nuevas para interpretar. O ningún proveedor mandó nada, o ya se importó todo lo que mandaron.",
       };
     }
 
@@ -216,6 +237,15 @@ export async function armarPlan(
       sumarListasVigentes(interpretadas, proveedores, (id) => ultima.get(id)?.filas),
       settings.dollarRate
     );
+
+    // Los equipos apartados por costo imposible se informan con los avisos del
+    // proveedor: el panel y el informe diario ya los muestran.
+    for (const a of plan.apartados) {
+      const previo = avisos.find((x) => x.proveedor === a.proveedor.name);
+      const texto = `APARTADO, NO SE PUBLICÓ: ${a.motivo}`;
+      if (previo) previo.textos.unshift(texto);
+      else avisos.push({ proveedor: a.proveedor.name, textos: [texto] });
+    }
 
     /*
      * El plan viene por equipo y la escritura va por proveedor —cada uno con su
