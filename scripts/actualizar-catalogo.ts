@@ -12,11 +12,12 @@
  * Uso:
  *   npm run catalogo:actualizar            arma y publica
  *   npm run catalogo:actualizar -- --plan  solo arma el plan y lo muestra
- *   npm run catalogo:actualizar -- --si-falta
- *       corre solo si se perdió la última corrida programada (lun-sáb 10:30);
- *       es lo que lanza launchd al prender la Mac
+ *   npm run catalogo:actualizar -- --automatica
+ *       lo que corre launchd cada 30 minutos y al prender la Mac: espera a que
+ *       el lector esté conectado, no toma una lista que el proveedor todavía
+ *       está mandando, y solo avisa y deja informe cuando hubo algo
  *
- * Lo corre todos los días launchd (ver docs/actualizacion-diaria.md).
+ * Ver docs/actualizacion-diaria.md.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -35,7 +36,7 @@ for (const linea of (existsSync(envLocal) ? readFileSync(envLocal, "utf8") : "")
 }
 
 const soloPlan = process.argv.includes("--plan");
-const siFalta = process.argv.includes("--si-falta");
+const automatica = process.argv.includes("--automatica");
 const ahora = new Date();
 const sello = ahora.toISOString().slice(0, 16).replace(/[:T]/g, "-");
 
@@ -59,7 +60,7 @@ async function main() {
 
   // Tres días, como la ventana del lector: el lunes tiene que alcanzar las
   // listas del viernes a la tarde, que dos días dejaban afuera.
-  const plan = await armarPlan(3);
+  const plan = await armarPlan(3, undefined, { silencioMin: automatica ? 20 : 0 });
   if (!plan.ok) {
     lineas.push(`Sin cambios: ${plan.error}`);
     return { lineas, titulo: "Catálogo sin cambios", resumen: plan.error };
@@ -223,34 +224,10 @@ async function registrarCorrida(c: { ok: boolean; titulo: string; resumen: strin
 }
 
 /**
- * Si la Mac estaba apagada a las 10:30, launchd no recupera la corrida: solo
- * la recupera si la Mac estaba dormida. Por eso al prender (RunAtLoad) se
- * corre con --si-falta, que mira en la base cuándo fue la última corrida que
- * salió bien y solo sigue si es anterior a la que tocaba.
- */
-async function hayQueCorrer(): Promise<boolean> {
-  const { corridaAnterior } = await import("../lib/whatsapp/estado");
-  const { createAdminClient } = await import("../lib/supabase/server");
-  const { data } = await createAdminClient()
-    .from("store_settings")
-    .select("value")
-    .eq("key", "ultimaActualizacion")
-    .maybeSingle();
-  const ultima = data?.value as { fecha?: string; ok?: boolean } | undefined;
-  const debida = corridaAnterior(new Date());
-  if (ultima?.ok && ultima.fecha && Date.parse(ultima.fecha) >= debida.getTime()) {
-    console.log(
-      `La corrida de ${debida.toLocaleString("es-AR")} ya se hizo; nada que recuperar.`
-    );
-    return false;
-  }
-  return true;
-}
-
-/**
  * Recién prendida, la Mac tarda en tener internet y el lector en reconectarse
  * con WhatsApp y bajar los mensajes. Se espera a que diga que está vinculado,
- * hasta diez minutos, y un minuto más para que termine de sincronizar.
+ * hasta diez minutos, y si hubo que esperarlo, un minuto más para que termine
+ * de sincronizar. Si ya estaba conectado se sigue de una.
  */
 async function esperarLector() {
   const { pedirSalud } = await import("../lib/whatsapp/servidor");
@@ -258,7 +235,7 @@ async function esperarLector() {
   for (let i = 0; i < 40; i++) {
     const salud = await pedirSalud().catch(() => null);
     if (salud?.ok && salud.datos.vinculado) {
-      await espera(60_000);
+      if (i > 0) await espera(60_000);
       return;
     }
     await espera(15_000);
@@ -269,15 +246,16 @@ async function esperarLector() {
 }
 
 async function arrancar() {
-  if (siFalta) {
-    if (!(await hayQueCorrer())) process.exit(0);
-    await esperarLector();
-  }
+  if (automatica) await esperarLector();
   return main();
 }
 
+/** En la automática, una corrida sin listas nuevas no avisa ni deja informe: son 48 por día. */
+const sinNovedad = (titulo: string) => automatica && titulo === "Catálogo sin cambios";
+
 arrancar()
   .then(async (r) => {
+    if (sinNovedad(r.titulo)) return r;
     const nuevos = await completarContactos().catch(() => []);
     if (nuevos.length)
       r.lineas.push("", `Números de proveedores cargados solos: ${nuevos.join(" · ")}`);
@@ -294,6 +272,10 @@ arrancar()
   })
   .then(async ({ lineas, titulo, resumen }) => {
     await registrarCorrida({ ok: true, titulo, resumen });
+    if (sinNovedad(titulo)) {
+      console.log(`${new Date().toLocaleString("es-AR")} · ${resumen}`);
+      return;
+    }
     const dir = path.join(RAIZ, "informes-actualizacion");
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, `${sello}.txt`), lineas.join("\n") + "\n");

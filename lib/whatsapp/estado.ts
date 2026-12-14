@@ -35,69 +35,26 @@ export interface EstadoCatalogo {
   proveedores: EstadoProveedor[];
 }
 
-/** Días y hora de la corrida automática (launchd, hora argentina). */
-const HORA_CORRIDA = { hora: 10, minuto: 30 };
-const DIAS_CORRIDA = new Set([1, 2, 3, 4, 5, 6]); // lunes a sábado
-
-/** La hora de Buenos Aires en partes, sin depender de la zona de la máquina. */
-function partesArgentina(fecha: Date) {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/Argentina/Buenos_Aires",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      weekday: "short",
-      hourCycle: "h23",
-    })
-      .formatToParts(fecha)
-      .map((x) => [x.type, x.value])
-  );
-  const dias = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  return {
-    anio: Number(p.year),
-    mes: Number(p.month),
-    dia: Number(p.day),
-    hora: Number(p.hour),
-    minuto: Number(p.minute),
-    diaSemana: dias.indexOf(p.weekday),
-  };
-}
+/**
+ * Cada cuánto corre la actualización automática (launchd, `StartInterval`).
+ *
+ * Corre todo el día y no a una hora fija: un proveedor que manda su lista al
+ * mediodía no puede esperar a mañana. Una corrida sin listas nuevas no
+ * interpreta nada y no cuesta nada.
+ */
+export const INTERVALO_CORRIDA_MIN = 30;
 
 /**
- * La próxima corrida automática, como instante.
- *
- * Argentina no tiene horario de verano, así que la corrida es siempre a las
- * 13:30 UTC: se busca el primer día hábil de la lista cuya corrida todavía no
- * pasó.
+ * Cuánto tiempo sin correr ya es una falla y no una demora: tres corridas
+ * seguidas sin registro. Casi siempre es la Mac apagada.
  */
-export function proximaCorrida(ahora: Date): Date {
-  for (let d = 0; d < 8; d++) {
-    const base = new Date(ahora.getTime() + d * 86_400_000);
-    const p = partesArgentina(base);
-    if (!DIAS_CORRIDA.has(p.diaSemana)) continue;
-    const corrida = new Date(
-      Date.UTC(p.anio, p.mes - 1, p.dia, HORA_CORRIDA.hora + 3, HORA_CORRIDA.minuto)
-    );
-    if (corrida > ahora) return corrida;
-  }
-  return ahora;
-}
+const ATRASO_MAXIMO_MS = 3 * INTERVALO_CORRIDA_MIN * 60_000;
 
-/** La corrida automática que debería haber pasado más recientemente. */
-export function corridaAnterior(ahora: Date): Date {
-  for (let d = 0; d < 8; d++) {
-    const base = new Date(ahora.getTime() - d * 86_400_000);
-    const p = partesArgentina(base);
-    if (!DIAS_CORRIDA.has(p.diaSemana)) continue;
-    const corrida = new Date(
-      Date.UTC(p.anio, p.mes - 1, p.dia, HORA_CORRIDA.hora + 3, HORA_CORRIDA.minuto)
-    );
-    if (corrida <= ahora) return corrida;
-  }
-  return ahora;
+/** La próxima corrida: media hora después de la última, o ya si nunca corrió. */
+export function proximaCorrida(ahora: Date, ultima: string | null = null): Date {
+  if (!ultima) return ahora;
+  const siguiente = Date.parse(ultima) + INTERVALO_CORRIDA_MIN * 60_000;
+  return new Date(Math.max(siguiente, ahora.getTime()));
 }
 
 export function estadoDelCatalogo({
@@ -145,19 +102,17 @@ export function estadoDelCatalogo({
       .at(-1) ?? null;
 
   const pendientes = conEstado.filter((p) => p.estado === "pendiente");
-  /* Una corrida "se perdió" si la que tocaba ya pasó hace más de una hora
-     (margen para que termine) y la última registrada es anterior. Sin ningún
-     registro todavía no se acusa nada: es el estado antes de la primera. */
-  const tocaba = corridaAnterior(ahora);
+  /* La automática "no está corriendo" si la última quedó hace más de tres
+     intervalos. Sin ningún registro todavía no se acusa nada: es el estado
+     antes de la primera. */
   const corridaPerdida =
     ultimaCorrida !== null &&
-    ahora.getTime() - tocaba.getTime() > 3_600_000 &&
-    new Date(ultimaCorrida.fecha) < tocaba;
+    ahora.getTime() - Date.parse(ultimaCorrida.fecha) > ATRASO_MAXIMO_MS;
 
   const base = {
     ultimaSincronizacion,
     ultimaCorrida,
-    proximaCorrida: proximaCorrida(ahora).toISOString(),
+    proximaCorrida: proximaCorrida(ahora, ultimaCorrida?.fecha ?? null).toISOString(),
     proveedores: conEstado,
   };
 
@@ -182,9 +137,8 @@ export function estadoDelCatalogo({
     return {
       ...base,
       nivel: "rojo",
-      titulo: "La actualización automática no corrió",
-      detalle:
-        "Tocaba la última corrida y no quedó registro. Casi siempre es que la Mac estaba apagada o dormida a esa hora.",
+      titulo: "La actualización automática no está corriendo",
+      detalle: `Corre cada ${INTERVALO_CORRIDA_MIN} minutos y la última fue hace más de ${(3 * INTERVALO_CORRIDA_MIN) / 60} horas y media. Casi siempre es que la Mac está apagada: al prenderla corre sola.`,
     };
   }
   if (pendientes.length > 0) {
