@@ -217,6 +217,15 @@ export async function armarPlan(
       settings.dollarRate
     );
 
+    // Los equipos apartados por costo imposible se informan con los avisos del
+    // proveedor: el panel y el informe diario ya los muestran.
+    for (const a of plan.apartados) {
+      const previo = avisos.find((x) => x.proveedor === a.proveedor.name);
+      const texto = `APARTADO, NO SE PUBLICÓ: ${a.motivo}`;
+      if (previo) previo.textos.unshift(texto);
+      else avisos.push({ proveedor: a.proveedor.name, textos: [texto] });
+    }
+
     /*
      * El plan viene por equipo y la escritura va por proveedor —cada uno con su
      * margen y su texto original—, así que se agrupa acá y no en la pantalla:
