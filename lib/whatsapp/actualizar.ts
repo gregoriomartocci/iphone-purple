@@ -1,4 +1,4 @@
-import { canonizarFila } from "@/lib/whatsapp/nombres";
+import { canonizarFila, reconocerProductos } from "@/lib/whatsapp/nombres";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getSettings } from "@/lib/data";
 import { getSuppliers } from "@/lib/data/admin";
@@ -172,6 +172,21 @@ export async function armarPlan(
     });
     const avance = (i: number) => 10 + Math.round((80 * i) / listas.length);
 
+    /*
+     * El catálogo actual, para reconocer un producto que ya existe aunque el
+     * intérprete lo escriba distinto. Sin esto se crea un duplicado sin fotos
+     * y el original queda en stock cero.
+     */
+    const { data: catalogoActual } = await supabase
+      .from("products")
+      .select("name, category");
+    const reconocer = reconocerProductos(
+      (catalogoActual ?? []).map((p) => ({
+        nombre: p.name as string,
+        categoria: p.category as string,
+      }))
+    );
+
     for (const [i, lista] of listas.entries()) {
       const nombre = lista.proveedor.name;
       avisar({
@@ -198,7 +213,35 @@ export async function armarPlan(
         });
         continue;
       }
-      const rows = ultimaPorEquipo(leidas);
+      const unidos: string[] = [];
+      const parecidos: string[] = [];
+      const rows = ultimaPorEquipo(
+        leidas.map((leida) => {
+          const r = reconocer(leida);
+          if (r.unidoA && !unidos.includes(`${leida.model} → ${r.unidoA}`))
+            unidos.push(`${leida.model} → ${r.unidoA}`);
+          if (r.parecido && !parecidos.some((x) => x.startsWith(`"${leida.model}"`)))
+            parecidos.push(`"${leida.model}" se parece a "${r.parecido}"`);
+          return r.fila;
+        })
+      );
+      if (parecidos.length > 0) {
+        avisos.push({
+          proveedor: lista.proveedor.name,
+          textos: parecidos.map(
+            (p) =>
+              `PRODUCTO NUEVO PARECIDO A UNO QUE YA EXISTE, revisar si es el mismo: ${p}.`
+          ),
+        });
+      }
+      if (unidos.length > 0) {
+        avisos.push({
+          proveedor: lista.proveedor.name,
+          textos: [
+            `Reconocidos con otro nombre (se usó el del catálogo): ${unidos.join(" · ")}.`,
+          ],
+        });
+      }
       if (rows.length === 0) {
         avisar({
           texto: `${nombre}: no se encontró ningún equipo en el mensaje.`,
