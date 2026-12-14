@@ -13,6 +13,7 @@
  *
  * Uso: npm run fotos:importar <carpeta>
  */
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
@@ -26,7 +27,45 @@ if (!origen) {
 }
 
 const DESTINO = path.join(process.cwd(), "fotos-proveedor");
-const SLUGS = new Set(PRODUCTS.map((p) => p.slug));
+/*
+ * Los productos reales viven en Supabase: los crea la actualización desde las
+ * listas de WhatsApp y casi ninguno está en la semilla. Se aceptan los slugs de
+ * la semilla, los de la base y las carpetas que ya existen en public/productos/.
+ */
+async function slugsDeLaBase() {
+  const env = path.join(process.cwd(), ".env.local");
+  if (existsSync(env)) {
+    for (const linea of readFileSync(env, "utf8").split("\n")) {
+      const m = linea.match(/^([A-Z0-9_]+)=(.*)$/);
+      if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^"|"$/g, "");
+    }
+  }
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const clave = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !clave) return [];
+  const { createClient } = await import("@supabase/supabase-js");
+  const { data, error } = await createClient(url, clave, {
+    auth: { persistSession: false },
+  })
+    .from("products")
+    .select("slug");
+  if (error) {
+    console.warn(`No se pudieron leer los productos de la base: ${error.message}`);
+    return [];
+  }
+  return data.map((p) => p.slug);
+}
+
+const PUBLICADAS = path.join(process.cwd(), "public", "productos");
+const SLUGS = new Set([
+  ...PRODUCTS.map((p) => p.slug),
+  ...(await slugsDeLaBase()),
+  ...(existsSync(PUBLICADAS)
+    ? readdirSync(PUBLICADAS, { withFileTypes: true })
+        .filter((d) => d.isDirectory() && !d.name.startsWith("_"))
+        .map((d) => d.name)
+    : []),
+]);
 const IMG = /\.(jpe?g|png|webp|avif)$/i;
 
 /**
