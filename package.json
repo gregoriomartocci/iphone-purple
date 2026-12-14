@@ -22,6 +22,7 @@
     "fotos:indexar": "tsx scripts/indexar-fotos.mjs",
     "fotos:encuadrar": "tsx scripts/encuadrar-fotos.mjs && npm run fotos:indexar",
     "fotos:faltan": "tsx scripts/faltan-fotos.mjs",
+    "fotos:base": "tsx scripts/fotos-a-la-base.mts",
     "proveedor:preparar": "node scripts/proveedor/preparar.mjs",
     "proveedor:aplicar": "node scripts/proveedor/aplicar.mjs",
     "proveedor:ordenar": "node scripts/proveedor/ordenar.mjs",
