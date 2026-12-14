@@ -47,6 +47,14 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   /*
+   * Las fotos de public/ las sirve la CDN como archivos estáticos; dentro de
+   * una función del servidor no hacen falta y la inflan hasta pasar el límite
+   * de Vercel. Pasó con 183 MB de fotos: el deploy falló al subir.
+   */
+  outputFileTracingExcludes: {
+    "*": ["public/**", "fotos-proveedor/**", "informes-actualizacion/**"],
+  },
+  /*
    * Para el servidor propio (deploy/): un build "standalone" trae solo los
    * archivos que el sitio necesita y arranca con `node server.js`, sin
    * node_modules completo. Se activa con NEXT_OUTPUT=standalone para no
