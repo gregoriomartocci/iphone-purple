@@ -63,7 +63,8 @@ function enProduccion(): boolean {
 /** Dónde puede estar el ejecutable de Claude Code, de lo más explícito a lo más adivinado. */
 function buscarBinario(): string | null {
   const declarado = process.env.CLAUDE_CLI_PATH;
-  if (declarado) return existsSync(declarado) ? declarado : null;
+  if (declarado)
+    return existsSync(/*turbopackIgnore: true*/ declarado) ? declarado : null;
 
   for (const ruta of [
     join(homedir(), ".claude/local/claude"),
@@ -71,7 +72,7 @@ function buscarBinario(): string | null {
     "/opt/homebrew/bin/claude",
     "/usr/local/bin/claude",
   ]) {
-    if (existsSync(ruta)) return ruta;
+    if (existsSync(/*turbopackIgnore: true*/ ruta)) return ruta;
   }
 
   /*
@@ -80,14 +81,14 @@ function buscarBinario(): string | null {
    * revés y gana la última: apuntar a una vieja funciona hasta que se borra.
    */
   const extensiones = join(homedir(), ".vscode/extensions");
-  if (!existsSync(extensiones)) return null;
-  const candidatas = readdirSync(extensiones)
+  if (!existsSync(/*turbopackIgnore: true*/ extensiones)) return null;
+  const candidatas = readdirSync(/*turbopackIgnore: true*/ extensiones)
     .filter((n) => n.startsWith("anthropic.claude-code-"))
     .sort()
     .reverse();
   for (const carpeta of candidatas) {
     const ruta = join(extensiones, carpeta, "resources/native-binary/claude");
-    if (existsSync(ruta)) return ruta;
+    if (existsSync(/*turbopackIgnore: true*/ ruta)) return ruta;
   }
   return null;
 }
