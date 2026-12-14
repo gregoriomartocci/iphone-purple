@@ -8011,6 +8011,38 @@ export const FOTOS_PRODUCTO: Record<string, CreditoFoto[]> = {
       colores: [],
     },
   ],
+  "lenovo-loq-essential-15irx11": [
+    {
+      url: "/productos/lenovo-loq-essential-15irx11/1.jpg?v=3e6ec769",
+      autor: null,
+      licencia: null,
+      origen: null,
+      recorte: "render",
+      fondo: "#ffffff",
+      video: false,
+      colores: [],
+    },
+    {
+      url: "/productos/lenovo-loq-essential-15irx11/2.jpg?v=2b72dcfa",
+      autor: null,
+      licencia: null,
+      origen: null,
+      recorte: "render",
+      fondo: "#ffffff",
+      video: false,
+      colores: [],
+    },
+    {
+      url: "/productos/lenovo-loq-essential-15irx11/3.jpg?v=69d5e47e",
+      autor: null,
+      licencia: null,
+      origen: null,
+      recorte: "render",
+      fondo: "#ffffff",
+      video: false,
+      colores: [],
+    },
+  ],
   "lenovo-thinkpad-e16-gen-2": [
     {
       url: "/productos/lenovo-thinkpad-e16-gen-2/1.jpg?v=b780fd7e",
