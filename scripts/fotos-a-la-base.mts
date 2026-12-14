@@ -16,7 +16,7 @@
  *   npm run fotos:base -- --aplicar
  */
 import { readFileSync } from "node:fs";
-import { FOTOS_PRODUCTO } from "../lib/data/fotos.generado.ts";
+import { FOTOS_PRODUCTO } from "../lib/data/fotos.generado";
 
 const MINIMO = 3;
 const aplicar = process.argv.includes("--aplicar");
