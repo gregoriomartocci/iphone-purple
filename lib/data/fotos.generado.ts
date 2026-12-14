@@ -872,6 +872,18 @@ export const FOTOS_PRODUCTO: Record<string, CreditoFoto[]> = {
       colores: [],
     },
   ],
+  "amazon-fire-tv-stick-hd-2026": [
+    {
+      url: "/productos/amazon-fire-tv-stick-hd-2026/1.jpg?v=513fc5ec",
+      autor: null,
+      licencia: null,
+      origen: null,
+      recorte: "render",
+      fondo: "#ffffff",
+      video: false,
+      colores: [],
+    },
+  ],
   "apple-pencil-pro": [
     {
       url: "/productos/apple-pencil-pro/1.jpg?v=0180db45",
@@ -13608,6 +13620,40 @@ export const FOTOS_PRODUCTO: Record<string, CreditoFoto[]> = {
       fondo: "#feffff",
       video: false,
       colores: ["Gris", "Verde"],
+    },
+  ],
+  "roku-streamer-hd": [
+    {
+      url: "/productos/roku-streamer-hd/2.jpg?v=d33703d6",
+      autor: null,
+      licencia: null,
+      origen: null,
+      recorte: "render",
+      fondo: "#ffffff",
+      video: false,
+      colores: [],
+    },
+    {
+      url: "/productos/roku-streamer-hd/1.jpg?v=1a394493",
+      autor: null,
+      licencia: null,
+      origen: null,
+      recorte: "foto",
+      fondo: null,
+      video: false,
+      colores: [],
+    },
+  ],
+  "roku-streamer-plus-4k": [
+    {
+      url: "/productos/roku-streamer-plus-4k/1.jpg?v=fb624205",
+      autor: null,
+      licencia: null,
+      origen: null,
+      recorte: "foto",
+      fondo: null,
+      video: false,
+      colores: [],
     },
   ],
   "samsung-essential-monitor-24-100hz": [
