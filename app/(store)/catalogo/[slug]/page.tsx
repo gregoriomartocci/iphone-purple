@@ -56,7 +56,7 @@ export async function generateMetadata({
       type: "website",
       title,
       description,
-      images: product.images[0] ? [{ url: product.images[0].url }] : undefined,
+      // La imagen la arma opengraph-image.tsx de esta misma carpeta.
     },
   };
 }
