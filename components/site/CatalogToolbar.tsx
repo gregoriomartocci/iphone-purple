@@ -174,8 +174,8 @@ export function CatalogToolbar({
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
         <p className="text-muted-foreground text-[15px]">
-          Mostrando <span className="text-foreground font-semibold">{resultCount}</span>{" "}
-          de {totalCount} equipos
+          <span className="text-foreground font-semibold">{resultCount}</span>
+          {resultCount === totalCount ? " equipos" : ` de ${totalCount} equipos`}
         </p>
 
         <div className="flex items-center gap-2.5">
