@@ -200,7 +200,14 @@ export const FICHAS_MAC_PORTATILES: FichaModelo[] = [
   },
   {
     modelo: "MacBook Neo",
-    slugs: ["macbook-neo", "macbook-neo-13", "macbook-neo-a18", "mac-neo-a18"],
+    slugs: [
+      "macbook-neo",
+      "macbook-neo-13",
+      "macbook-neo-a18",
+      "mac-neo-a18",
+      "macbook-neo-a18-pro",
+      "macbook-neo-13-a18-pro",
+    ],
     secciones: [
       {
         titulo: "Pantalla",
