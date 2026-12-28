@@ -7,6 +7,7 @@ import { ProductComparison } from "@/components/site/ProductComparison";
 import { ProductRail } from "@/components/site/ProductRail";
 import { Descripcion } from "@/components/site/Descripcion";
 import { FichaTecnica, Respaldos } from "@/components/site/FichaTecnica";
+import { fichaDeModelo } from "@/lib/data/fichas";
 import { ResenaVideo } from "@/components/site/ResenaVideo";
 import { FaqProducto } from "@/components/site/FaqProducto";
 import {
@@ -152,6 +153,7 @@ export default async function ProductPage({
         <div className="mt-8">
           <ProductDetail
             product={product}
+            configuraciones={fichaDeModelo(product.slug)?.configuraciones}
             whatsappNumber={settings.whatsappNumber}
             dollarRate={settings.dollarRate}
             dollarRateUpdatedAt={settings.dollarRateUpdatedAt}

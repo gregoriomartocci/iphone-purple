@@ -1,4 +1,5 @@
 import type { Line, Product } from "@/types";
+import { fichaDeModelo } from "./fichas";
 
 /**
  * Ficha técnica agrupada de un equipo.
@@ -15,7 +16,7 @@ import type { Line, Product } from "@/types";
  * eso no hay mAh ni horas de autonomía: se listan el chip, la pantalla, las
  * cámaras, los materiales y la conectividad, que es lo verificable.
  */
-export type Seccion = { titulo: string; datos: [string, string][] };
+export type Seccion = { titulo: string; datos: [string, string][]; nota?: string };
 
 type Linea = "base" | "pro" | "proMax";
 
@@ -210,10 +211,29 @@ function fichaIphone(generation: number, line: Line | null): Seccion[] | null {
 /**
  * Ficha técnica del producto, lista para mostrar.
  *
- * Para un iPhone la arma desde la generación; para el resto agrupa lo que el
+ * Primero la ficha escrita del modelo (`lib/data/fichas`). Si no hay, para un
+ * iPhone la arma desde la generación, y para el resto agrupa lo que el
  * producto trae cargado, que viene de la lista del proveedor.
  */
 export function fichaTecnica(product: Product): Seccion[] {
+  // La ficha escrita modelo por modelo gana: sale de la página oficial y sabe
+  // qué cambia según la configuración.
+  const escrita = fichaDeModelo(product.slug);
+  if (escrita) {
+    const secciones: Seccion[] = escrita.secciones.map((s) => ({ ...s }));
+    if (escrita.configuraciones?.length) {
+      secciones.push({
+        titulo: "Según la configuración",
+        datos: escrita.configuraciones.map((c) => [
+          c.nombre,
+          c.datos.map(([campo, valor]) => `${campo}: ${valor}`).join(" · "),
+        ]),
+        nota: escrita.notas?.join(" "),
+      });
+    }
+    return secciones;
+  }
+
   if (product.brand === "Apple" && product.generation !== null) {
     const ficha = fichaIphone(product.generation, product.line);
     if (ficha) return ficha;
