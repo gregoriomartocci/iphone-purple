@@ -1,7 +1,8 @@
 "use server";
 
 import { colorParaGuardar } from "@/lib/colores";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { CATALOGO_TAG } from "@/lib/data";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getSettings, isSupabaseConfigured } from "@/lib/data";
@@ -89,6 +90,7 @@ export async function publishImportAction(
     });
 
     revalidatePath("/catalogo");
+    revalidateTag(CATALOGO_TAG, { expire: 0 });
     revalidatePath("/admin/productos");
     revalidatePath("/admin");
 
@@ -131,6 +133,7 @@ export async function updateVariantAction(
     if (error) throw new Error(error.message);
 
     revalidatePath("/catalogo");
+    revalidateTag(CATALOGO_TAG, { expire: 0 });
     revalidatePath("/admin/productos");
     return { ok: true };
   } catch (err) {
@@ -181,6 +184,7 @@ export async function elegirOfertaAction(
     if (error) throw new Error(error.message);
 
     revalidatePath("/", "layout");
+    revalidateTag(CATALOGO_TAG, { expire: 0 });
     return { ok: true };
   } catch (err) {
     console.error("[admin] elegir oferta:", err);
@@ -241,6 +245,7 @@ export async function registerSaleAction(
     revalidatePath("/admin/ventas");
     revalidatePath("/admin");
     revalidatePath("/catalogo");
+    revalidateTag(CATALOGO_TAG, { expire: 0 });
     return { ok: true };
   } catch (err) {
     console.error("[admin] registrar venta:", err);
@@ -390,6 +395,7 @@ export async function saveSettingsAction(
 
     // Los ajustes se leen en todo el sitio, así que se revalida entero.
     revalidatePath("/", "layout");
+    revalidateTag(CATALOGO_TAG, { expire: 0 });
     return { ok: true };
   } catch (err) {
     console.error("[admin] guardar ajustes:", err);
