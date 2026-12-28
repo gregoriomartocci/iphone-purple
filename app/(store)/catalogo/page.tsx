@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, SearchX } from "lucide-react";
 import { CatalogSidebar } from "@/components/site/CatalogSidebar";
+import { CargarMas } from "@/components/site/CargarMas";
 import { CatalogToolbar } from "@/components/site/CatalogToolbar";
 import { PageHero, PAGE_PHOTOS } from "@/components/site/PageHero";
 import { ProductCard } from "@/components/site/ProductCard";
@@ -112,8 +113,9 @@ export default async function CatalogPage({
   /*
    * De a tandas. Con todo el catálogo de una vez (casi 300 equipos y 800
    * fotos) el navegador de WhatsApp en iPhone se quedaba sin memoria y
-   * mostraba "Ocurrió un problema varias veces". Se arma en el servidor y
-   * "Mostrar más" es un enlace: la página pesa poco y funciona sin JavaScript.
+   * mostraba "Ocurrió un problema varias veces". Se arma en el servidor y la
+   * tanda siguiente se pide sola al llegar al final (`CargarMas`), que igual
+   * es un enlace: la página pesa poco y funciona sin JavaScript.
    */
   const pedidos = Number(first(params.ver));
   const visibles = Math.min(
@@ -178,18 +180,11 @@ export default async function CatalogPage({
             ) : null}
 
             {products.length > visibles && (
-              <div className="mt-10 flex flex-col items-center gap-3">
-                <p className="text-muted-foreground text-sm">
-                  Viendo {visibles} de {products.length} equipos
-                </p>
-                <Link
-                  href={`/catalogo?${masParams.toString()}`}
-                  scroll={false}
-                  className="bg-ink hover:bg-ink/85 inline-flex h-12 items-center justify-center rounded-full px-8 text-[15px] font-medium text-white transition-colors"
-                >
-                  Mostrar más equipos
-                </Link>
-              </div>
+              <CargarMas
+                href={`/catalogo?${masParams.toString()}`}
+                visibles={visibles}
+                total={products.length}
+              />
             )}
 
             {products.length === 0 && (
