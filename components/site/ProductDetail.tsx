@@ -637,8 +637,8 @@ export function ProductDetail({
             </p>
             <dl className="mt-2 space-y-1 text-sm">
               {configElegida.datos.map(([campo, valor]) => (
-                <div key={campo} className="flex gap-2">
-                  <dt className="text-muted-foreground">{campo}:</dt>
+                <div key={campo} className="flex flex-col sm:flex-row sm:gap-2">
+                  <dt className="text-muted-foreground">{campo}</dt>
                   <dd className="text-foreground">{valor}</dd>
                 </div>
               ))}
