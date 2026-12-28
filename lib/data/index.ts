@@ -1,5 +1,6 @@
 import { coloresDe, nombresDeColores } from "@/lib/colores";
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { CATEGORIES, GRADES, LINES, STATES, stateOf } from "@/types";
 import type {
   CatalogFilters,
@@ -117,15 +118,55 @@ function sinCostos(products: Product[]): Product[] {
  * por opción —cada marca, cada categoría, cada capacidad—, y sin memoria eran
  * unas sesenta consultas a la base por cada clic en un filtro.
  */
+/** Etiqueta del catálogo guardado: `revalidateTag(CATALOGO_TAG)` lo renueva al instante. */
+export const CATALOGO_TAG = "catalogo";
+
+/**
+ * El catálogo, guardado entre pedidos durante un minuto.
+ *
+ * Sin esto, cada letra que alguien escribía en el buscador volvía a traer de
+ * la base los casi 600 productos con sus variantes y fotos: en producción eso
+ * solo eran entre medio segundo y uno. Un minuto alcanza para que buscar sea
+ * instantáneo y es mucho menos que lo que tarda una lista de proveedor en
+ * llegar al catálogo. El panel, al publicar, lo renueva al momento.
+ *
+ * Solo se guarda lo que vino bien de la base: si falla, la semilla de abajo
+ * no queda guardada en lugar del catálogo real.
+ */
+const catalogoGuardado = unstable_cache(() => db.fetchProducts(), ["catalogo-publico"], {
+  revalidate: 60,
+  tags: [CATALOGO_TAG],
+});
+
 const allProducts = cache(async (): Promise<Product[]> => {
   if (!isSupabaseConfigured()) return sinCostos(seed.PRODUCTS);
   try {
-    return await db.fetchProducts();
+    return await catalogoGuardado();
   } catch (err) {
     console.error("[data] Supabase falló, uso la semilla:", err);
     return sinCostos(seed.PRODUCTS);
   }
 });
+
+/**
+ * El texto de búsqueda de cada producto, armado una sola vez por pedido.
+ *
+ * Los contadores del filtro llaman a `getProducts` una vez por opción —cada
+ * marca, cada modelo, cada capacidad: varios cientos—, y con una búsqueda
+ * escrita cada una volvía a armar y normalizar el texto de los 600 productos.
+ * Eran cientos de miles de normalizaciones por letra tipeada.
+ */
+const textosDeBusqueda = new WeakMap<Product, { text: string; junto: string }>();
+
+function textoDeBusqueda(product: Product): { text: string; junto: string } {
+  let t = textosDeBusqueda.get(product);
+  if (!t) {
+    const text = haystack(product);
+    t = { text, junto: text.replace(/[^a-z0-9]/g, "") };
+    textosDeBusqueda.set(product, t);
+  }
+  return t;
+}
 
 /** Texto plano sobre el que corre la búsqueda libre. */
 function haystack(product: Product): string {
@@ -178,10 +219,9 @@ export async function getProducts(filters: CatalogFilters = {}): Promise<Product
       .filter(Boolean);
 
     items = items.filter((p) => {
-      const text = haystack(p);
+      const { text, junto } = textoDeBusqueda(p);
       if (terms.every((term) => text.includes(term))) return true;
       // Segunda pasada, todo junto: cubre lo que quedó pegado en el catálogo.
-      const junto = pegado(text);
       return terms.every((term) => junto.includes(term));
     });
   }
