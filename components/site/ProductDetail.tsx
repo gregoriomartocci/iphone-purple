@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { configuracionDe } from "@/lib/data/fichas/configuracion";
+import type { Configuracion } from "@/lib/data/fichas/tipos";
 import {
   BadgeCheck,
   BatteryMedium,
@@ -84,11 +86,14 @@ export function ProductDetail({
   whatsappNumber,
   dollarRate,
   dollarRateUpdatedAt,
+  configuraciones,
 }: {
   product: Product;
   whatsappNumber: string;
   dollarRate: number;
   dollarRateUpdatedAt: string;
+  /** Lo que cambia según la configuración, de la ficha escrita del modelo. */
+  configuraciones?: Configuracion[];
 }) {
   const cotizacion = antiguedadCotizacion(dollarRateUpdatedAt);
   /** Si el local vende una réplica de este producto. */
@@ -103,6 +108,7 @@ export function ProductDetail({
   const [selected, setSelected] = useState<Variant | undefined>(initial);
   /** Una variante puede venir en varios colores al mismo precio: se elige aparte. */
   const [colorElegido, setColorElegido] = useState<string | null>(null);
+  const configElegida = selected ? configuracionDe(configuraciones, selected) : null;
   const coloresDelElegido = selected ? coloresDe(selected) : [];
   const colorActual =
     coloresDelElegido.find((c) => c.nombre === colorElegido) ?? coloresDelElegido[0];
@@ -614,6 +620,29 @@ export function ProductDetail({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {/*
+          Lo que cambia según la configuración, al lado de lo elegido: es la
+          pregunta que se hace quien compara una Mac de 16 GB con una de 24
+          GB ("¿la GPU es de 8 o de 10 núcleos?"). Si la variante no
+          coincide con una sola configuración del fabricante, no se afirma
+          nada y queda la tabla completa en la ficha técnica.
+        */}
+        {configElegida && (
+          <div className="border-line bg-surface mt-8 rounded-2xl border p-5">
+            <p className="text-foreground text-sm font-medium">
+              Esta configuración ({configElegida.nombre})
+            </p>
+            <dl className="mt-2 space-y-1 text-sm">
+              {configElegida.datos.map(([campo, valor]) => (
+                <div key={campo} className="flex gap-2">
+                  <dt className="text-muted-foreground">{campo}:</dt>
+                  <dd className="text-foreground">{valor}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         )}
 

@@ -86,6 +86,11 @@ export function FichaTecnica({
                 </div>
               ))}
             </dl>
+            {"nota" in seccion && seccion.nota && (
+              <p className="border-line text-muted-foreground border-t px-5 py-3 text-xs leading-relaxed">
+                {seccion.nota}
+              </p>
+            )}
           </div>
         ))}
       </div>
